@@ -1243,6 +1243,15 @@ function newInvoice(customerId) {
   cur = { uid: null, customerId: id, number: nextNumber(), date: todayISO(), trips: [], once: null };
   cur.trips.push(blankTrip(cust()));
 }
+/* Rides in date order: dated ones oldest first, any without a date keep their place at the end. */
+function sortTrips(list) {
+  return list.map((t, i) => [t, i]).sort((a, b) => {
+    const da = a[0].date || '', db = b[0].date || '';
+    if (da && db && da !== db) return da < db ? -1 : 1;
+    if (!da !== !db) return da ? -1 : 1;
+    return a[1] - b[1];
+  }).map(x => x[0]);
+}
 function totals() {
   const c = cust();
   const sub = cur.trips.reduce((s, t) => s + cents(t.amount), 0);
@@ -1479,6 +1488,17 @@ $('trips').addEventListener('input', e => {
   cur.trips[i][f] = inp.value;
   renderTotalsUi(); renderPaper();
 });
+/* When a ride's date is filled in or changed, move it into date order (and keep the cursor where the person clicked next). */
+$('trips').addEventListener('focusout', e => {
+  if (!e.target.dataset || e.target.dataset.f !== 'date') return;
+  const sorted = sortTrips(cur.trips);
+  if (!sorted.some((t, i) => t !== cur.trips[i])) return;
+  const next = e.relatedTarget, card = next && next.closest && next.closest('.trip');
+  const goTrip = card ? cur.trips[+card.dataset.i] : null, goSuffix = card && next.id ? next.id.replace(/^t\d+/, '') : '';
+  cur.trips = sorted;
+  renderTrips(); renderPaper();
+  if (goTrip && goSuffix) { const el = $('t' + cur.trips.indexOf(goTrip) + goSuffix); if (el) el.focus(); }
+});
 $('trips').addEventListener('change', e => {
   const sel = e.target.closest('[data-pick]'); if (!sel) return;
   const i = +sel.dataset.pick, t = cur.trips[i], v = sel.value;
@@ -1515,7 +1535,7 @@ function renderPaper() {
   const cols = c.cols;
   const cs = colset(cols);
   const head = `<tr><th>${cols === 'trip' || cols === 'time' ? 'Date of Trip' : 'Date'}</th>${cs.pre.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}<th>${colLabel(cs, 'pickup')}</th><th>${colLabel(cs, 'dropoff')}</th>${cs.post.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}<th class="amt">Amount</th></tr>`;
-  const used = cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount);
+  const used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount));
   let rows = used.map(x => `<tr><td>${esc(fmtTripDate(x.date))}</td>${cs.pre.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}<td>${esc(x.pickup)}</td><td>${esc(x.dropoff)}</td>${cs.post.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}<td class="amt">${x.amount !== '' ? money(cents(x.amount)) : ''}</td></tr>`).join('');
   const span = 4 + cs.pre.length + cs.post.length;
   for (let k = used.length; k < 6; k++) rows += `<tr>${'<td></td>'.repeat(span)}</tr>`;
@@ -1559,6 +1579,7 @@ function ready() {
 }
 function keepInvoice() {
   const c = cust();
+  cur.trips = sortTrips(cur.trips);
   for (const t of cur.trips) {
     for (const p of [t.pickup, t.dropoff]) { const v = (p || '').trim(); if (v && !c.places.includes(v)) c.places.push(v); }
     const n = (t.client || '').trim();
@@ -1881,7 +1902,7 @@ $('history').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-open]'); if (!b) return;
   const h = data.history.find(x => x.uid === b.dataset.open); if (!h) return;
-  cur = { uid: h.uid, offline: !!h.offline, customerId: h.customerId, number: h.number, date: h.date, trips: clone(h.trips), once: h.once ? { ...clone(h.once), isNew: false } : null };
+  cur = { uid: h.uid, offline: !!h.offline, customerId: h.customerId, number: h.number, date: h.date, trips: sortTrips(clone(h.trips)), once: h.once ? { ...clone(h.once), isNew: false } : null };
   if (cur.customerId !== ONCE && !data.customers.find(c => c.id === cur.customerId)) setStatus('That customer was deleted, so the address may not match.', true);
   renderAll(); $('mailPick').hidden = true; $('sharePanel').hidden = true; setStatus(`Invoice #${h.number} is open. Press Print, Save PDF or Email it.`);
   if (document.body.classList.contains('m')) { pickOpen = false; setView('invoice'); } else $('btnPrint').scrollIntoView({ block: 'center', behavior: 'smooth' });
