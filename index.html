@@ -260,7 +260,12 @@ body.driver .m-tabs{grid-template-columns:1fr 1fr!important}
 body.driver .m-tabs [data-view="home"],body.driver .m-tabs [data-view="invoice"],body.driver .m-tabs [data-view="past"],body.driver .m-tabs [data-view="sheets"]{display:none}
 body.m .m-tabs{grid-template-columns:repeat(5,1fr)}
 body.m #btnDrive{display:none}
-.combo{display:flex;gap:6px;align-items:stretch}
+.combo{display:flex;gap:6px;align-items:stretch;position:relative}
+.ac-box{position:absolute;left:0;right:0;top:100%;z-index:50;background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.18);margin-top:4px;max-height:320px;overflow:auto}
+.ac-box button{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #eee;padding:10px 12px;font-size:16px;line-height:1.3;color:#222;border-radius:0;min-height:0}
+.ac-box button:hover,.ac-box button.on{background:#fdeef3}
+.ac-box button small{display:block;color:#666;font-size:13px}
+.ac-box .ac-note{padding:8px 12px;color:#777;font-size:13px}
 /* ---------- email box ---------- */
 .modal-wrap{position:fixed;inset:0;z-index:100;background:rgba(15,20,25,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .modal{background:var(--panel);color:var(--fg);border-radius:16px;padding:20px;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
@@ -1454,9 +1459,67 @@ function fieldHtml(k, i, t) {
 function placeField(i, t, f, label, c) {
   const has = (c.places || []).length > 0;
   return `<label for="t${i}${f}" class="wide">${label}<span class="combo">
-    <input id="t${i}${f}" list="dlPlaces" data-f="${f}" value="${esc(t[f])}" autocomplete="off">
+    <input id="t${i}${f}" data-f="${f}" value="${esc(t[f])}" autocomplete="off">
     ${has ? `<button type="button" class="combo-btn" data-pickplace="${f}" data-i="${i}" aria-label="Choose a saved place">▾</button>` : ''}</span></label>`;
 }
+/* Address suggestions while typing a pick-up or drop-off: her saved places first, then matches from the map
+   (OpenStreetMap, searched near Listowel). Tap one to fill it in. */
+const AC = { timer: 0, seq: 0, box: null, input: null };
+function acClose() { if (AC.box) AC.box.remove(); AC.box = null; AC.input = null; }
+function acFormat(pr) {
+  const street = [pr.housenumber, pr.street].filter(Boolean).join(' ');
+  const town = pr.city || pr.town || pr.village || pr.locality || pr.district || pr.county || '';
+  const name = pr.name && pr.name !== street ? pr.name : '';
+  const value = [name, street, town].filter(Boolean).join(', ');
+  return { value, title: name || street || town, sub: [name ? street : '', town, pr.state && pr.state !== 'Ontario' ? pr.state : ''].filter(Boolean).join(', ') };
+}
+async function acSearch(q) {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en&lat=43.7348&lon=-80.953&bbox=-83.5,42.0,-78.5,45.5`;
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const j = await (await fetch(url, { signal: ctl.signal })).json();
+    const seen = new Set();
+    return (j.features || []).map(f => acFormat(f.properties || {})).filter(r => r.value && !seen.has(r.value.toLowerCase()) && seen.add(r.value.toLowerCase()));
+  } catch (e) { return null; } finally { clearTimeout(tm); }
+}
+function acShow(input, saved, found, loading) {
+  if (AC.box && AC.input !== input) acClose();
+  if (!saved.length && !found.length && !loading) { acClose(); return; }
+  if (!AC.box) { AC.box = document.createElement('div'); AC.box.className = 'ac-box'; input.closest('.combo').appendChild(AC.box); AC.input = input; }
+  AC.box.innerHTML = saved.map(v => `<button type="button" data-ac="${esc(v)}">${esc(v)}<small>Saved place</small></button>`).join('') +
+    found.map(r => `<button type="button" data-ac="${esc(r.value)}">${esc(r.title)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</button>`).join('') +
+    (loading ? '<div class="ac-note">Looking up addresses…</div>' : (!found.length && input.value.trim().length >= 3 ? '<div class="ac-note">No map matches. You can still type it in.</div>' : ''));
+}
+function acPick(input, v) {
+  const i = +input.closest('.trip').dataset.i, f = input.dataset.f;
+  input.value = v; cur.trips[i][f] = v; acClose(); renderPaper();
+}
+$('trips').addEventListener('input', e => {
+  const inp = e.target; if (inp.dataset.f !== 'pickup' && inp.dataset.f !== 'dropoff') return;
+  const q = inp.value.trim(), ql = q.toLowerCase(); clearTimeout(AC.timer);
+  if (q.length < 3) { acClose(); return; }
+  const saved = (cust().places || []).filter(p => p.toLowerCase().includes(ql) && p.toLowerCase() !== ql).slice(0, 4);
+  acShow(inp, saved, [], true);
+  const my = ++AC.seq;
+  AC.timer = setTimeout(async () => {
+    const found = await acSearch(q);
+    if (my !== AC.seq || document.activeElement !== inp) return;
+    acShow(inp, saved, (found || []).filter(r => !saved.some(s => s.toLowerCase() === r.value.toLowerCase())), false);
+  }, 450);
+});
+$('trips').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-ac]'); if (!b || !AC.input) return;
+  e.preventDefault(); acPick(AC.input, b.dataset.ac);
+});
+$('trips').addEventListener('keydown', e => {
+  if (!AC.box || e.target !== AC.input) return;
+  const items = [...AC.box.querySelectorAll('[data-ac]')]; if (!items.length) return;
+  let k = items.findIndex(b => b.classList.contains('on'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (k >= 0) items[k].classList.remove('on'); k = e.key === 'ArrowDown' ? (k + 1) % items.length : (k <= 0 ? items.length - 1 : k - 1); items[k].classList.add('on'); items[k].scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter' && k >= 0) { e.preventDefault(); acPick(AC.input, items[k].dataset.ac); }
+  else if (e.key === 'Escape') acClose();
+});
+document.addEventListener('focusout', e => { if (AC.input && e.target === AC.input) setTimeout(() => { if (document.activeElement !== AC.input) acClose(); }, 150); });
 let placeTarget = null;
 function renderPlaceList(q) {
   const list = (placeTarget ? placeTarget.list : []).filter(p => !q || p.toLowerCase().includes(q.toLowerCase()));
