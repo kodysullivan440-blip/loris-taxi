@@ -1970,7 +1970,7 @@ function renderHistory() {
   const counts = {}; data.history.forEach(h => { counts[h.number] = (counts[h.number] || 0) + 1; });
   const list = data.history.slice().sort((a, b) => (Number(b.number) || 0) - (Number(a.number) || 0)).slice(0, 80);
   $('history').innerHTML = list.length ? list.map(h => `
-    <div class="hrow"><b>#${esc(h.number)}</b><span>${esc(h.label)}${h.emailedTo ? `<small class="muted"> · emailed to ${esc(h.emailedTo)}</small>` : ''}${counts[h.number] > 1 ? '<span class="dup">Two invoices have this number. Open one and change its number.</span>' : ''}</span><span class="hd">${esc(fmtInvDate(h.date))}</span><span class="ht">${money(h.total)}</span><button type="button" class="small" data-open="${esc(h.uid)}">${document.body.classList.contains('m') ? 'Open' : 'Open to reprint'}</button>
+    <div class="hrow"><b>#${esc(h.number)}</b><span>${esc(h.label)}${h.emailedTo ? `<small class="muted"> · emailed to ${esc(h.emailedTo)}</small>` : ''}${counts[h.number] > 1 ? '<span class="dup">Two invoices have this number. Open one and change its number.</span>' : ''}</span><span class="hd">${esc(fmtInvDate(h.date))}</span><span class="ht">${money(h.total)}</span><button type="button" class="small" data-open="${esc(h.uid)}">${document.body.classList.contains('m') ? 'Open / Edit' : 'Open to edit or reprint'}</button>
       ${isDriver() ? '' : `<button type="button" class="small" data-hdel="${esc(h.uid)}">${pendingHistDel === h.uid ? 'Press again to remove' : 'Remove'}</button>`}</div>`).join('')
     : `<p class="empty">Nothing yet. Your first invoice will be #${nextNumber()}.</p>`;
 }
@@ -1990,9 +1990,22 @@ $('history').addEventListener('click', e => {
   const h = data.history.find(x => x.uid === b.dataset.open); if (!h) return;
   cur = { uid: h.uid, offline: !!h.offline, customerId: h.customerId, number: h.number, date: h.date, trips: sortTrips(clone(h.trips)), once: h.once ? { ...clone(h.once), isNew: false } : null, attn: h.attn || '', attnSet: h.attn != null, attnFor: h.customerId };
   if (cur.customerId !== ONCE && !data.customers.find(c => c.id === cur.customerId)) setStatus('That customer was deleted, so the address may not match.', true);
-  renderAll(); $('mailPick').hidden = true; $('sharePanel').hidden = true; setStatus(`Invoice #${h.number} is open. Press Print, Save PDF or Email it.`);
+  renderAll(); $('mailPick').hidden = true; $('sharePanel').hidden = true; setStatus(`Invoice #${h.number} is open. Change anything you need (it saves by itself), then Print, Save PDF or Email it.`);
   if (document.body.classList.contains('m')) { pickOpen = false; setView('invoice'); } else $('btnPrint').scrollIntoView({ block: 'center', behavior: 'smooth' });
 });
+/* Editing an invoice that was already made: any change in the trips section saves to that invoice by itself. */
+let editSaveTimer = 0;
+function scheduleEditSave(e) {
+  if (!cur || !cur.uid || !e.target.closest || !e.target.closest('#secTrips')) return;
+  if (e.type === 'click' && !e.target.closest('[data-remove], #btnAddTrip')) return;
+  clearTimeout(editSaveTimer);
+  const uid = cur.uid;
+  editSaveTimer = setTimeout(() => {
+    if (!cur || cur.uid !== uid || !data.history.some(h => h.uid === uid)) return;
+    keepInvoice(); setStatus(`Changes to invoice #${cur.number} saved.`);
+  }, 1200);
+}
+['input', 'change', 'click'].forEach(t => document.addEventListener(t, scheduleEditSave, true));
 $('btnNew').addEventListener('click', () => { $('mailPick').hidden = true; $('sharePanel').hidden = true; newInvoice(cur.customerId); go('invoice'); setStatus(`New invoice #${cur.number} ready.`); });
 
 /* ---------- Settings ---------- */
