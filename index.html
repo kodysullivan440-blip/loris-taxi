@@ -427,6 +427,7 @@ textarea{min-height:120px;resize:vertical}
 .money::before{content:"$";position:absolute;left:11px;bottom:12px;color:var(--fg);font-weight:700}
 .meta-row{display:flex;flex-wrap:wrap;gap:12px}
 .meta-row label{flex:1 1 160px}
+.meta-row label.attn{flex:1 1 100%}
 
 .totals-ui{display:flex;justify-content:flex-end;gap:18px;font-size:20px;flex-wrap:wrap}
 .totals-ui b{font-variant-numeric:tabular-nums}
@@ -991,6 +992,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
             <input id="invNumber" type="number" inputmode="numeric"></label>
           <label for="invDate">Invoice date
             <input id="invDate" type="date"></label>
+          <label for="invAttn" class="attn">Attention
+            <input id="invAttn" list="dlAttn" autocomplete="off" placeholder="Who it's for (optional)"></label>
+          <datalist id="dlAttn"></datalist>
         </div>
         <p class="hint" id="clientHint" hidden>Pick who rode from the list. Their usual pick-up, drop-off and amount fill in for you, and you can still change any of it.</p>
         <div id="loggedBanner"></div>
@@ -1243,6 +1247,24 @@ function newInvoice(customerId) {
   cur = { uid: null, customerId: id, number: nextNumber(), date: todayISO(), trips: [], once: null };
   cur.trips.push(blankTrip(cust()));
 }
+/* The "Attention:" line. Each invoice can name its own person; otherwise it uses the one saved with the customer. */
+const ATTN_RE = /^\s*(attention|attn)\b\.?\s*:?\s*/i;
+function custAttn(c) { const l = String((c && c.billTo) || '').split('\n').find(x => ATTN_RE.test(x)); return l ? l.replace(ATTN_RE, '').trim() : ''; }
+function attnOwn() { return cur && cur.attnSet && cur.attnFor === cur.customerId; }
+function curAttn() { return attnOwn() ? (cur.attn || '') : custAttn(cust()); }
+function billText(c) {
+  const lines = String((c && c.billTo) || '').split('\n');
+  if (!attnOwn()) return lines.join('\n');
+  const at = lines.findIndex(x => ATTN_RE.test(x)), rest = lines.filter(x => !ATTN_RE.test(x)), v = (cur.attn || '').trim();
+  if (v) rest.splice(at >= 0 ? at : rest.length, 0, 'Attention: ' + v);
+  return rest.join('\n');
+}
+function renderAttn() {
+  const c = cust(), inp = $('invAttn'); if (!inp) return;
+  if (document.activeElement !== inp) inp.value = curAttn();
+  const names = new Set([custAttn(c), ...data.history.filter(h => h.customerId === c.id && h.attn).map(h => h.attn)].map(x => (x || '').trim()).filter(Boolean));
+  $('dlAttn').innerHTML = [...names].map(n => `<option value="${esc(n)}"></option>`).join('');
+}
 /* Rides in date order: dated ones oldest first, any without a date keep their place at the end. */
 function sortTrips(list) {
   return list.map((t, i) => [t, i]).sort((a, b) => {
@@ -1460,7 +1482,7 @@ function renderTrips() {
   const c = cust();
   renderLoggedBanner();
   $('clientHint').hidden = !(usesClients(c) && (c.clients || []).length);
-  $('invNumber').value = cur.number; $('invDate').value = cur.date;
+  $('invNumber').value = cur.number; $('invDate').value = cur.date; renderAttn();
   const pl = `<datalist id="dlPlaces">${(c.places || []).map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>`;
   const cl = `<datalist id="dlClients">${(c.clients || []).map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>`;
   $('trips').innerHTML = pl + cl + cur.trips.map((t, i) => `
@@ -1528,6 +1550,7 @@ $('btnAddTrip').addEventListener('click', () => {
 });
 $('invNumber').addEventListener('input', e => { cur.number = e.target.value; renderPaper(); });
 $('invDate').addEventListener('input', e => { cur.date = e.target.value; renderPaper(); });
+$('invAttn').addEventListener('input', e => { cur.attn = e.target.value; cur.attnSet = true; cur.attnFor = cur.customerId; renderPaper(); });
 
 /* ---------- Paper ---------- */
 function renderPaper() {
@@ -1546,7 +1569,7 @@ function renderPaper() {
 ${esc(b.phone)}</div>
       <div class="p-meta"><span>Date:</span><b>${esc(fmtInvDate(cur.date))}</b><span>Invoice:</span><b>${esc(cur.number)}</b></div>
     </div>
-    <div class="p-bill"><div class="lbl">Bill to :</div><div class="bt">${(() => { const L = String(c.billTo || "").split("\n"); return `<div class="bt1">${esc(L[0] || "")}</div>${L.slice(1).map(x => `<div>${esc(x)}</div>`).join("")}`; })()}</div></div>
+    <div class="p-bill"><div class="lbl">Bill to :</div><div class="bt">${(() => { const L = billText(c).split("\n"); return `<div class="bt1">${esc(L[0] || "")}</div>${L.slice(1).map(x => `<div>${esc(x)}</div>`).join("")}`; })()}</div></div>
     <table class="p-table"><thead>${head}</thead><tbody>${rows}</tbody></table>
     <div class="p-bottom">
       <div class="p-thanks">Thank You</div>
@@ -1592,7 +1615,7 @@ function keepInvoice() {
     }
   }
   if (!cur.uid) cur.uid = newId('i');
-  const rec = { uid: cur.uid, number: String(cur.number), customerId: c.id, label: c.label, date: cur.date, trips: clone(cur.trips), total: totals().total, sub: totals().sub, hstAmt: totals().hst, once: cur.customerId === ONCE ? clone(cur.once) : null };
+  const rec = { uid: cur.uid, number: String(cur.number), customerId: c.id, label: c.label, date: cur.date, trips: clone(cur.trips), total: totals().total, sub: totals().sub, hstAmt: totals().hst, once: cur.customerId === ONCE ? clone(cur.once) : null, attn: attnOwn() ? (cur.attn || '').trim() : null };
   if (cur.offline) rec.offline = true;
   cur.trips.forEach(x => { if (x.logId) { const lt = data.trips.find(t => t.id === x.logId); if (lt && !lt.invoiceUid) lt.invoiceUid = cur.uid; } });
   const i = data.history.findIndex(h => h.uid === rec.uid);
@@ -1902,7 +1925,7 @@ $('history').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-open]'); if (!b) return;
   const h = data.history.find(x => x.uid === b.dataset.open); if (!h) return;
-  cur = { uid: h.uid, offline: !!h.offline, customerId: h.customerId, number: h.number, date: h.date, trips: sortTrips(clone(h.trips)), once: h.once ? { ...clone(h.once), isNew: false } : null };
+  cur = { uid: h.uid, offline: !!h.offline, customerId: h.customerId, number: h.number, date: h.date, trips: sortTrips(clone(h.trips)), once: h.once ? { ...clone(h.once), isNew: false } : null, attn: h.attn || '', attnSet: h.attn != null, attnFor: h.customerId };
   if (cur.customerId !== ONCE && !data.customers.find(c => c.id === cur.customerId)) setStatus('That customer was deleted, so the address may not match.', true);
   renderAll(); $('mailPick').hidden = true; $('sharePanel').hidden = true; setStatus(`Invoice #${h.number} is open. Press Print, Save PDF or Email it.`);
   if (document.body.classList.contains('m')) { pickOpen = false; setView('invoice'); } else $('btnPrint').scrollIntoView({ block: 'center', behavior: 'smooth' });
