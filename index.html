@@ -275,6 +275,17 @@ body.m #btnDrive{display:none}
 .mb-err{color:var(--warn);font-weight:700;margin:0;font-size:15px}
 .mb-err:empty{display:none}
 input.bad-input{border-color:var(--warn)!important;box-shadow:0 0 0 2px var(--warn)}
+.rv-modal{width:min(760px,100%)}
+.rv-sheet{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;flex:none}
+.rv-sheet .paper{min-width:0;width:816px;box-shadow:none}
+.rv-facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:16px;margin:0}
+.rv-facts dt{color:var(--muted,#666)}.rv-facts dd{margin:0;font-weight:700}
+.rv-warn{background:#fff4e5;color:#8a4b00;border-radius:10px;padding:10px 12px;font-weight:700;font-size:15px}
+.rv-check{display:flex;flex-direction:row;gap:12px;align-items:center;font-weight:400;padding:12px;border:2px solid var(--line);border-radius:12px;font-size:17px;cursor:pointer;line-height:1.35}
+.rv-check input{width:26px;height:26px;flex:none;margin:0}
+.rv-check.on{border-color:#2e7d32;background:#eef7ee}
+.rv-btns{display:flex;gap:10px;flex-wrap:wrap}.rv-btns button{flex:1 1 200px;min-height:52px;font-size:17px}
+.rv-go:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:520px){.modal-wrap{align-items:flex-end;padding:0}.modal{border-radius:16px 16px 0 0;max-height:92vh}}
 /* ---------- simple version: invoices and trip sheets only ---------- */
 body.lite #btnHome,body.lite #btnDrive,body.lite #mTabs [data-view="home"],body.lite #mTabs [data-view="drive"],body.lite #btnCopyDriver,body.lite #loggedBanner{display:none!important}
@@ -1760,6 +1771,55 @@ function blockedHere() {
   if (IN_PREVIEW) { setStatus('This is a preview, so printing and saving are blocked. Open the app itself.', true); return true; }
   return false;
 }
+/* ---------- Look it over first: Print, Save PDF and Email all show the invoice and ask Lori to tick
+   that the dates, the prices (and for email, who it goes to) are right before anything happens. ---------- */
+let reviewPass = '';
+const REVIEW_VERB = { btnPrint: 'Print it', btnPdf: 'Save the PDF', btnEmail: 'Send it' };
+function openReview(id) {
+  const c = cust(), used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount));
+  const noDate = used.filter(x => !x.date).length, noAmt = used.filter(x => !(cents(x.amount) > 0)).length;
+  const dates = used.map(x => x.date).filter(Boolean);
+  const range = dates.length ? (dates[0] === dates[dates.length - 1] ? fmtInvDate(dates[0]) : fmtInvDate(dates[0]) + ' to ' + fmtInvDate(dates[dates.length - 1])) : 'none';
+  const email = id === 'btnEmail', to = (c.email || '').trim();
+  const checks = [['dates', `The <b>dates</b> are right (invoice date ${esc(fmtInvDate(cur.date))}; rides ${esc(range)})`],
+    ['prices', `The <b>prices</b> are right (${used.length} ride${used.length === 1 ? '' : 's'}, total <b>${money(totals().total)}</b>)`]];
+  if (email) checks.push(['to', `It's going to the <b>right person</b>: ${esc(to || '(no email saved)')}`]);
+  const warn = [noDate ? `${noDate} ride${noDate === 1 ? ' has' : 's have'} no date.` : '', noAmt ? `${noAmt} ride${noAmt === 1 ? ' has' : 's have'} no amount.` : '',
+    cur.date && dates.some(d => d > cur.date) ? 'A ride is dated after the invoice date.' : ''].filter(Boolean);
+  closeReview();
+  const box = document.createElement('div'); box.className = 'modal-wrap'; box.id = 'reviewBox';
+  box.innerHTML = `<div class="modal rv-modal" role="dialog" aria-modal="true" aria-labelledby="rvTitle">
+    <h2 id="rvTitle">Check invoice #${esc(cur.number)} before you ${email ? 'send it' : id === 'btnPdf' ? 'save it' : 'print it'}</h2>
+    <dl class="rv-facts"><dt>Bill to</dt><dd>${esc(c.label || '')}</dd><dt>Invoice date</dt><dd>${esc(fmtInvDate(cur.date))}</dd>
+      <dt>Rides</dt><dd>${used.length} (${esc(range)})</dd><dt>Total</dt><dd>${money(totals().total)}</dd>${email ? `<dt>Email to</dt><dd>${esc(to || 'none saved')}</dd>` : ''}</dl>
+    ${warn.length ? `<div class="rv-warn">⚠ ${warn.map(esc).join(' ')}</div>` : ''}
+    <div class="rv-sheet" id="rvSheet"><div class="rv-zoom">${$('paper').outerHTML.replace(' id="paper"', '')}</div></div>
+    ${checks.map(([k, t]) => `<label class="rv-check"><input type="checkbox" data-rv="${k}"><span>${t}</span></label>`).join('')}
+    <div class="rv-btns"><button type="button" class="rv-back">Go back and fix it</button>
+      <button type="button" class="primary rv-go" disabled>${REVIEW_VERB[id]}</button></div></div>`;
+  document.body.appendChild(box);
+  const fit = () => { const sh = $('rvSheet'); if (sh) sh.querySelector('.rv-zoom').style.zoom = Math.min(1, (sh.clientWidth - 2) / 816); };
+  fit(); window.addEventListener('resize', fit);
+  box.addEventListener('change', () => {
+    box.querySelectorAll('.rv-check').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    box.querySelector('.rv-go').disabled = ![...box.querySelectorAll('[data-rv]')].every(x => x.checked);
+  });
+  box.addEventListener('click', e => {
+    if (e.target === box || e.target.closest('.rv-back')) { closeReview(); return; }
+    if (e.target.closest('.rv-go') && !e.target.closest('.rv-go').disabled) { closeReview(); reviewPass = id; $(id).click(); }
+  });
+  box.querySelector('.modal').scrollTop = 0;
+}
+function closeReview() { const b = $('reviewBox'); if (b) b.remove(); }
+['btnPrint', 'btnPdf', 'btnEmail'].forEach(id => $(id).addEventListener('click', e => {
+  if (reviewPass === id) { reviewPass = ''; return; }
+  reviewPass = '';
+  if (IN_PREVIEW) return;
+  e.stopImmediatePropagation();
+  if (!ready()) return;
+  if (id === 'btnEmail' && !mailReady() && !SHARE_MODE && !cust().email) { setStatus(`No email saved for ${cust().label}. Add it under Customers & settings.`, true); return; }
+  openReview(id);
+}));
 $('btnPrint').addEventListener('click', async () => {
   if (blockedHere()) return;
   if (SHARE_MODE) return shareFlow('print');
