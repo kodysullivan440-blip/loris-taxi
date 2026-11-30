@@ -2372,8 +2372,31 @@ function errText(e) {
   if (!navigator.onLine) return 'no internet right now';
   return "couldn't reach the shared file";
 }
+/* One-time tidy-up: ODSP Stratford had three customers (the main one, a "fax" copy and a Kelly Coleman copy).
+   Fold the riders and places into the main one, which emails their general inbox, and remove the copies. */
+const ODSP_EXTRA = ['ctjvd3idbv4ow', 'cmx13n16rwh5j'];
+function mergeOdsp() {
+  if (isDriver()) return false;
+  const main = data.customers.find(c => c.id === 'odsp-s'); if (!main) return false;
+  const extra = data.customers.filter(c => ODSP_EXTRA.includes(c.id)); if (!extra.length) return false;
+  main.clients = main.clients || []; main.places = main.places || [];
+  extra.forEach(c => {
+    (c.clients || []).forEach(x => {
+      const have = main.clients.find(y => y.name.trim().toLowerCase() === x.name.trim().toLowerCase());
+      if (!have) main.clients.push({ ...x });
+      else ['member', 'pickup', 'dropoff', 'amount'].forEach(k => { if (!have[k] && x[k]) have[k] = x[k]; });
+    });
+    (c.places || []).forEach(p => { if (p && !main.places.includes(p)) main.places.push(p); });
+    data.history.forEach(h => { if (h.customerId === c.id) h.customerId = main.id; });
+  });
+  main.email = 'adminstratfordodsp@ontario.ca';
+  data.customers = data.customers.filter(c => !ODSP_EXTRA.includes(c.id));
+  if (cur && ODSP_EXTRA.includes(cur.customerId)) cur.customerId = main.id;
+  save(); renderAll();
+  return true;
+}
 function afterAdopt() {
-  bumpStart();
+  bumpStart(); mergeOdsp();
   if (cur.customerId !== ONCE && !data.customers.some(c => c.id === cur.customerId)) {
     cur.customerId = (data.customers[0] && data.customers[0].id) || '';
     if (!cur.uid) cur.number = nextNumber();
