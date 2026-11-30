@@ -1230,7 +1230,15 @@ function fmtTripDate(iso) { const p = parts(iso); return p ? `${MONTHS[p.m - 1]}
 function cents(v) { const n = parseFloat(String(v).replace(/[$,\s]/g, '')); return isFinite(n) ? Math.round(n * 100) : 0; }
 function money(c) { return (c / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' }).replace('CA', '').replace('US', ''); }
 
-function nextNumber() { return ltHighest(data) + 1; }
+/* Invoice numbers jump to 500 so they can't clash with the ones Patty sent out by hand (those went up to about 370). */
+const NUMBER_FLOOR = 500;
+function nextNumber() { return Math.max(ltHighest(data) + 1, NUMBER_FLOOR); }
+function bumpStart() {
+  if (isDriver() || !data.business || Number(data.business.start || 0) >= NUMBER_FLOOR) return false;
+  data.business.start = NUMBER_FLOOR; save();
+  if (cur && !cur.uid && Number(cur.number) < NUMBER_FLOOR) { cur.number = nextNumber(); const el = $('invNumber'); if (el) el.value = cur.number; }
+  return true;
+}
 const ONCE = '__once';
 const blankOnce = () => ({ name: '', street: '', town: '', postal: '', attention: '', email: '', hst: null, cols: 'trip', isNew: false });
 function onceBillTo(o) {
@@ -2355,6 +2363,7 @@ function errText(e) {
   return "couldn't reach the shared file";
 }
 function afterAdopt() {
+  bumpStart();
   if (cur.customerId !== ONCE && !data.customers.some(c => c.id === cur.customerId)) {
     cur.customerId = (data.customers[0] && data.customers[0].id) || '';
     if (!cur.uid) cur.number = nextNumber();
