@@ -280,6 +280,8 @@ input.bad-input{border-color:var(--warn)!important;box-shadow:0 0 0 2px var(--wa
 .rv-sheet .paper{min-width:0;width:816px;box-shadow:none}
 .rv-facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:16px;margin:0}
 .rv-facts dt{color:var(--muted,#666)}.rv-facts dd{margin:0;font-weight:700}
+.trip input[data-f="date"]:invalid{border-color:#d9822b!important;background:#fff4e5}
+.rv-stop{background:#fdecea;color:#a12622;border-radius:10px;padding:10px 12px;font-weight:700;font-size:16px}
 .rv-warn{background:#fff4e5;color:#8a4b00;border-radius:10px;padding:10px 12px;font-weight:700;font-size:15px}
 .rv-check{display:flex;flex-direction:row;gap:12px;align-items:center;font-weight:400;padding:12px;border:2px solid var(--line);border-radius:12px;font-size:17px;cursor:pointer;line-height:1.35}
 .rv-check input{width:26px;height:26px;flex:none;margin:0}
@@ -1252,8 +1254,8 @@ function applyClient(t, cl) {
 }
 function usesClients(c) { return colset(c.cols).pre.includes('client'); }
 function blankTrip(c, prev) {
-  if (prev) return { ...prev, date: todayISO() };
-  const t = { date: todayISO(), client: '', member: '', ride: '', time: '', pickup: '', dropoff: '', amount: '', isNew: false };
+  if (prev) return { ...prev, date: '' };
+  const t = { date: '', client: '', member: '', ride: '', time: '', pickup: '', dropoff: '', amount: '', isNew: false };
   if (c && usesClients(c) && c.clients && c.clients.length === 1) applyClient(t, c.clients[0]);
   return t;
 }
@@ -1563,7 +1565,7 @@ function renderTrips() {
     <div class="trip" data-i="${i}">
       <div class="trip-head">Trip ${i + 1}${cur.trips.length > 1 ? `<button type="button" class="link" data-remove="${i}">Remove</button>` : ''}</div>
       <div class="fields">
-        <label for="t${i}date">Date<input id="t${i}date" type="date" data-f="date" value="${esc(t.date)}"></label>
+        <label for="t${i}date">Date of the ride<input id="t${i}date" type="date" data-f="date" required value="${esc(t.date)}"></label>
         ${colset(c.cols).pre.map(k => fieldHtml(k, i, t)).join('')}
         ${placeField(i, t, 'pickup', 'Picked up at', c)}
         ${placeField(i, t, 'dropoff', 'Dropped off at', c)}
@@ -1784,7 +1786,8 @@ function openReview(id) {
   const checks = [['dates', `The <b>dates</b> are right (invoice date ${esc(fmtInvDate(cur.date))}; rides ${esc(range)})`],
     ['prices', `The <b>prices</b> are right (${used.length} ride${used.length === 1 ? '' : 's'}, total <b>${money(totals().total)}</b>)`]];
   if (email) checks.push(['to', `It's going to the <b>right person</b>: ${esc(to || '(no email saved)')}`]);
-  const warn = [noDate ? `${noDate} ride${noDate === 1 ? ' has' : 's have'} no date.` : '', noAmt ? `${noAmt} ride${noAmt === 1 ? ' has' : 's have'} no amount.` : '',
+  const today = todayISO(), onToday = used.filter(x => x.date === today).length;
+  const warn = [onToday ? `${onToday} ride${onToday === 1 ? ' is' : 's are'} dated today (${fmtInvDate(today)}). Is that really the day of the ride?` : '', noAmt ? `${noAmt} ride${noAmt === 1 ? ' has' : 's have'} no amount.` : '',
     cur.date && dates.some(d => d > cur.date) ? 'A ride is dated after the invoice date.' : ''].filter(Boolean);
   closeReview();
   const box = document.createElement('div'); box.className = 'modal-wrap'; box.id = 'reviewBox';
@@ -1792,6 +1795,7 @@ function openReview(id) {
     <h2 id="rvTitle">Check invoice #${esc(cur.number)} before you ${email ? 'send it' : id === 'btnPdf' ? 'save it' : 'print it'}</h2>
     <dl class="rv-facts"><dt>Bill to</dt><dd>${esc(c.label || '')}</dd><dt>Invoice date</dt><dd>${esc(fmtInvDate(cur.date))}</dd>
       <dt>Rides</dt><dd>${used.length} (${esc(range)})</dd><dt>Total</dt><dd>${money(totals().total)}</dd>${email ? `<dt>Email to</dt><dd>${esc(to || 'none saved')}</dd>` : ''}</dl>
+    ${noDate ? `<div class="rv-stop">${noDate} ride${noDate === 1 ? ' has' : 's have'} no date. Go back and pick the day of each ride first.</div>` : ''}
     ${warn.length ? `<div class="rv-warn">⚠ ${warn.map(esc).join(' ')}</div>` : ''}
     <div class="rv-sheet" id="rvSheet"><div class="rv-zoom">${$('paper').outerHTML.replace(' id="paper"', '')}</div></div>
     ${checks.map(([k, t]) => `<label class="rv-check"><input type="checkbox" data-rv="${k}"><span>${t}</span></label>`).join('')}
@@ -1802,7 +1806,7 @@ function openReview(id) {
   fit(); window.addEventListener('resize', fit);
   box.addEventListener('change', () => {
     box.querySelectorAll('.rv-check').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
-    box.querySelector('.rv-go').disabled = ![...box.querySelectorAll('[data-rv]')].every(x => x.checked);
+    box.querySelector('.rv-go').disabled = !!noDate || ![...box.querySelectorAll('[data-rv]')].every(x => x.checked);
   });
   box.addEventListener('click', e => {
     if (e.target === box || e.target.closest('.rv-back')) { closeReview(); return; }
