@@ -1795,6 +1795,14 @@ function openReview(id) {
     ['prices', `The <b>prices</b> are right (${used.length} ride${used.length === 1 ? '' : 's'}, total <b>${money(totals().total)}</b>)`]];
   if (email) checks.push(['to', `It's going to the <b>right person</b>: ${esc(to || '(no email saved)')}`]);
   const today = todayISO(), onToday = used.filter(x => x.date === today).length;
+  /* Already billed? Same customer, same day (and same rider when there is one) on another invoice. */
+  const who = x => String(x.client || x.name || '').trim().toLowerCase();
+  const dupes = [];
+  used.forEach(x => { if (!x.date) return;
+    const h = data.history.find(h => h.uid !== cur.uid && h.customerId === cur.customerId && (h.trips || []).some(y => y.date === x.date && (!who(x) || !who(y) || who(x) === who(y))));
+    if (h) dupes.push(`${fmtInvDate(x.date)} is already on invoice #${h.number}`); });
+  const prev = cur.uid && data.history.find(h => h.uid === cur.uid);
+  const resend = prev ? `This is invoice #${prev.number}, made ${fmtInvDate(prev.date)}${prev.emailedAt ? ' and already emailed' : ''}. If they already have it, don't send a changed copy with the same number. For new rides, make a new invoice instead.` : '';
   const warn = [onToday ? `${onToday} ride${onToday === 1 ? ' is' : 's are'} dated today (${fmtInvDate(today)}). Is that really the day of the ride?` : '', noAmt ? `${noAmt} ride${noAmt === 1 ? ' has' : 's have'} no amount.` : '',
     cur.date && dates.some(d => d > cur.date) ? 'A ride is dated after the invoice date.' : ''].filter(Boolean);
   closeReview();
@@ -1803,6 +1811,8 @@ function openReview(id) {
     <h2 id="rvTitle">Check invoice #${esc(cur.number)} before you ${email ? 'send it' : id === 'btnPdf' ? 'save it' : 'print it'}</h2>
     <dl class="rv-facts"><dt>Bill to</dt><dd>${esc(c.label || '')}</dd><dt>Invoice date</dt><dd>${esc(fmtInvDate(cur.date))}</dd>
       <dt>Rides</dt><dd>${used.length} (${esc(range)})</dd><dt>Total</dt><dd>${money(totals().total)}</dd>${email ? `<dt>Email to</dt><dd>${esc(to || 'none saved')}</dd>` : ''}</dl>
+    ${resend ? `<div class="rv-stop">${esc(resend)}</div>` : ''}
+    ${dupes.length ? `<div class="rv-stop">Already billed: ${esc(dupes.join('; '))}. Take ${dupes.length === 1 ? 'it' : 'them'} off unless you're sure.</div>` : ''}
     ${noDate ? `<div class="rv-stop">${noDate} ride${noDate === 1 ? ' has' : 's have'} no date. Go back and pick the day of each ride first.</div>` : ''}
     ${warn.length ? `<div class="rv-warn">⚠ ${warn.map(esc).join(' ')}</div>` : ''}
     <div class="rv-sheet" id="rvSheet"><div class="rv-zoom">${$('paper').outerHTML.replace(' id="paper"', '')}</div></div>
