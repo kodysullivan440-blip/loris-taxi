@@ -2395,8 +2395,24 @@ function mergeOdsp() {
   save(); renderAll();
   return true;
 }
+/* Customers added from outside the app (from photos and emails). Each is added once; if Lori deletes one, it stays deleted. */
+const SEED_CUSTOMERS = [
+  { id: 'lambton-dc', label: 'Lambton College – Dual Credit', cols: 'client', hst: false, email: 'Kate.Sproviero@lambtoncollege.ca',
+    billTo: 'Lambton College – Dual Credit\n1457 London Rd., Sarnia, On\nN7S 6K4\nAttention: Kate Sproviero',
+    places: ['2071 Martin St. Gorrie', 'LDSS – 155 Maitland Ave. S., Listowel/ Home'],
+    clients: [{ name: 'Annabell', member: '', pickup: '2071 Martin St. Gorrie', dropoff: 'LDSS – 155 Maitland Ave. S., Listowel/ Home', amount: '190.00' }] }
+];
+function seedCustomers() {
+  if (isDriver()) return false;
+  const add = SEED_CUSTOMERS.filter(c => !data.customers.some(x => x.id === c.id) && !(data.gone && data.gone[c.id]) &&
+    !data.customers.some(x => (x.email || '').toLowerCase() === c.email.toLowerCase()));
+  if (!add.length) return false;
+  add.forEach(c => data.customers.push(JSON.parse(JSON.stringify(c))));
+  save(); renderAll();
+  return true;
+}
 function afterAdopt() {
-  bumpStart(); mergeOdsp();
+  bumpStart(); mergeOdsp(); seedCustomers();
   if (cur.customerId !== ONCE && !data.customers.some(c => c.id === cur.customerId)) {
     cur.customerId = (data.customers[0] && data.customers[0].id) || '';
     if (!cur.uid) cur.number = nextNumber();
