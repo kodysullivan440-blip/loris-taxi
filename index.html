@@ -1159,10 +1159,11 @@ const COLSETS = {
   member: { name: '+ Client and Member ID', pre: ['client', 'member'], post: [] },
   time:   { name: '+ Time', pre: [], post: ['time'] },
   ride:   { name: '+ Ride (like Delivery)', pre: ['ride'], post: [] },
-  name:   { name: '+ Name (and Address for pick-up)', pre: ['client'], post: [], labels: { client: 'Name', pickup: 'Address' } }
+  name:   { name: '+ Name (and Address for pick-up)', pre: ['client'], post: [], labels: { client: 'Name', pickup: 'Address' } },
+  item:   { name: 'Something sold (date, item, amount; no pick-up or drop-off)', pre: ['item'], post: [], noPlaces: true }
 };
 const colLabel = (cs, k) => (cs.labels && cs.labels[k]) || COLNAMES[k] || ({ pickup: 'Pick-Up Place', dropoff: 'Drop-Off Place' })[k];
-const COLNAMES = { client: 'Client', member: 'Member ID', time: 'Time', ride: 'Ride' };
+const COLNAMES = { client: 'Client', member: 'Member ID', time: 'Time', ride: 'Ride', item: 'Description' };
 const colset = k => COLSETS[k] || COLSETS.trip;
 const colOptions = sel => Object.entries(COLSETS).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v.name}</option>`).join('');
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1472,7 +1473,8 @@ function fieldHtml(k, i, t) {
   }
   if (k === 'client') return `<label for="t${i}client">${colLabel(cs, 'client')}<input id="t${i}client" data-f="client" value="${esc(t.client || '')}" autocomplete="off"></label>`;
   const list = '';
-  const ph = k === 'time' ? ' placeholder="e.g. 4.20"' : k === 'ride' ? ' placeholder="e.g. Delivery"' : '';
+  const ph = k === 'time' ? ' placeholder="e.g. 4.20"' : k === 'ride' ? ' placeholder="e.g. Delivery"' : k === 'item' ? ' placeholder="e.g. Wheelchair"' : '';
+  if (k === 'item') return `<label for="t${i}item" class="wide">What was sold<input id="t${i}item" data-f="item" value="${esc(t.item || '')}"${ph} autocomplete="off"></label>`;
   return `<label for="t${i}${k}">${colLabel(cs, k)}<input id="t${i}${k}"${list} data-f="${k}" value="${esc(t[k] || '')}"${ph} autocomplete="off"></label>`;
 }
 /* Pick-up / drop-off: a text box plus a ▾ button that lists this customer's saved places
@@ -1571,12 +1573,11 @@ function renderTrips() {
   const cl = `<datalist id="dlClients">${(c.clients || []).map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>`;
   $('trips').innerHTML = pl + cl + cur.trips.map((t, i) => `
     <div class="trip" data-i="${i}">
-      <div class="trip-head">Trip ${i + 1}${cur.trips.length > 1 ? `<button type="button" class="link" data-remove="${i}">Remove</button>` : ''}</div>
+      <div class="trip-head">${colset(c.cols).noPlaces ? 'Item' : 'Trip'} ${i + 1}${cur.trips.length > 1 ? `<button type="button" class="link" data-remove="${i}">Remove</button>` : ''}</div>
       <div class="fields">
-        <label for="t${i}date">Date of the ride<input id="t${i}date" type="date" data-f="date" required value="${esc(t.date)}"></label>
+        <label for="t${i}date">${colset(c.cols).noPlaces ? 'Date' : 'Date of the ride'}<input id="t${i}date" type="date" data-f="date" required value="${esc(t.date)}"></label>
         ${colset(c.cols).pre.map(k => fieldHtml(k, i, t)).join('')}
-        ${placeField(i, t, 'pickup', 'Picked up at', c)}
-        ${placeField(i, t, 'dropoff', 'Dropped off at', c)}
+        ${colset(c.cols).noPlaces ? '' : placeField(i, t, 'pickup', 'Picked up at', c) + placeField(i, t, 'dropoff', 'Dropped off at', c)}
         ${colset(c.cols).post.map(k => fieldHtml(k, i, t)).join('')}
         <label for="t${i}amount" class="money">Amount<input id="t${i}amount" type="text" inputmode="decimal" data-f="amount" value="${esc(t.amount)}" placeholder="0.00"></label>
       </div>
@@ -1641,10 +1642,10 @@ function renderPaper() {
   const c = cust(), b = data.business, t = totals();
   const cols = c.cols;
   const cs = colset(cols);
-  const head = `<tr><th>${cols === 'trip' || cols === 'time' ? 'Date of Trip' : 'Date'}</th>${cs.pre.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}<th>${colLabel(cs, 'pickup')}</th><th>${colLabel(cs, 'dropoff')}</th>${cs.post.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}<th class="amt">Amount</th></tr>`;
-  const used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount));
-  let rows = used.map(x => `<tr><td>${esc(fmtTripDate(x.date))}</td>${cs.pre.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}<td>${esc(x.pickup)}</td><td>${esc(x.dropoff)}</td>${cs.post.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}<td class="amt">${x.amount !== '' ? money(cents(x.amount)) : ''}</td></tr>`).join('');
-  const span = 4 + cs.pre.length + cs.post.length;
+  const head = `<tr><th>${cols === 'trip' || cols === 'time' ? 'Date of Trip' : cols === 'item' ? 'Date' : 'Date'}</th>${cs.pre.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}${cs.noPlaces ? '' : `<th>${colLabel(cs, 'pickup')}</th><th>${colLabel(cs, 'dropoff')}</th>`}${cs.post.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}<th class="amt">Amount</th></tr>`;
+  const used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount || x.item));
+  let rows = used.map(x => `<tr><td>${esc(fmtTripDate(x.date))}</td>${cs.pre.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}${cs.noPlaces ? '' : `<td>${esc(x.pickup)}</td><td>${esc(x.dropoff)}</td>`}${cs.post.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}<td class="amt">${x.amount !== '' ? money(cents(x.amount)) : ''}</td></tr>`).join('');
+  const span = (cs.noPlaces ? 2 : 4) + cs.pre.length + cs.post.length;
   for (let k = used.length; k < 6; k++) rows += `<tr>${'<td></td>'.repeat(span)}</tr>`;
   $('paper').innerHTML = `
     <div class="p-title">INVOICE</div><hr class="p-rule">
@@ -1786,7 +1787,7 @@ function blockedHere() {
 let reviewPass = '';
 const REVIEW_VERB = { btnPrint: 'Print it', btnPdf: 'Save the PDF', btnEmail: 'Send it' };
 function openReview(id) {
-  const c = cust(), used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount));
+  const c = cust(), used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount || x.item));
   const noDate = used.filter(x => !x.date).length, noAmt = used.filter(x => !(cents(x.amount) > 0)).length;
   const dates = used.map(x => x.date).filter(Boolean);
   const range = dates.length ? (dates[0] === dates[dates.length - 1] ? fmtInvDate(dates[0]) : fmtInvDate(dates[0]) + ' to ' + fmtInvDate(dates[dates.length - 1])) : 'none';
@@ -2404,6 +2405,11 @@ const SEED_CUSTOMERS = [
 ];
 function seedCustomers() {
   if (isDriver()) return false;
+  const sam = data.customers.find(c => c.id === 'opgt-mclean');
+  if (sam && sam.cols === 'member' && !sam.itemFixed) {
+    sam.cols = 'item'; sam.itemFixed = true; sam.label = 'OPGT – Samuel McLean (3009474)';
+    sam.clients = []; save(); renderAll();
+  }
   const add = SEED_CUSTOMERS.filter(c => !data.customers.some(x => x.id === c.id) && !(data.gone && data.gone[c.id]) &&
     !data.customers.some(x => (x.email || '').toLowerCase() === c.email.toLowerCase()));
   if (!add.length) return false;
