@@ -2405,10 +2405,11 @@ const SEED_CUSTOMERS = [
 ];
 function seedCustomers() {
   if (isDriver()) return false;
-  const sam = data.customers.find(c => c.id === 'opgt-mclean');
-  if (sam && sam.cols === 'member' && !sam.itemFixed) {
-    sam.cols = 'item'; sam.itemFixed = true; sam.label = 'OPGT – Samuel McLean (3009474)';
-    sam.clients = []; save(); renderAll();
+  /* Samuel McLean / OPGT is a private sale, not a Lori's Taxi customer: take it out of the app. */
+  if (data.customers.some(c => c.id === 'opgt-mclean')) {
+    data.customers = data.customers.filter(c => c.id !== 'opgt-mclean');
+    if (cur && cur.customerId === 'opgt-mclean' && !cur.uid) cur.customerId = (data.customers[0] && data.customers[0].id) || '';
+    save(); renderAll();
   }
   const add = SEED_CUSTOMERS.filter(c => !data.customers.some(x => x.id === c.id) && !(data.gone && data.gone[c.id]) &&
     !data.customers.some(x => (x.email || '').toLowerCase() === c.email.toLowerCase()));
