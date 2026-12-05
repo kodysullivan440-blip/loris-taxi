@@ -2406,8 +2406,9 @@ const SEED_CUSTOMERS = [
 function seedCustomers() {
   if (isDriver()) return false;
   /* Samuel McLean / OPGT is a private sale, not a Lori's Taxi customer: take it out of the app. */
-  if (data.customers.some(c => c.id === 'opgt-mclean')) {
+  if (data.customers.some(c => c.id === 'opgt-mclean') || data.history.some(h => h.customerId === 'opgt-mclean')) {
     data.customers = data.customers.filter(c => c.id !== 'opgt-mclean');
+    data.history = data.history.filter(h => h.customerId !== 'opgt-mclean');   // the wheelchair invoice (#506) isn't a taxi invoice
     if (cur && cur.customerId === 'opgt-mclean' && !cur.uid) cur.customerId = (data.customers[0] && data.customers[0].id) || '';
     save(); renderAll();
   }
