@@ -1030,6 +1030,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           <button type="button" class="primary" id="btnPrint">Print</button>
           <button type="button" id="btnPdf">Save PDF</button>
           <button type="button" id="btnEmail">Email it</button>
+          <button type="button" id="btnHome" hidden>Print at home</button>
         </div>
         <ol class="how" id="howDesk">
           <li><b>Print:</b> the print box opens. Press Print in it.</li>
@@ -1289,7 +1290,30 @@ function billText(c) {
   if (v) rest.splice(at >= 0 ? at : rest.length, 0, 'Attention: ' + v);
   return rest.join('\n');
 }
+/* Print at home: the invoice PDF is emailed (from Lori's Gmail, through her email script) to the Epson printer's own address. */
+const DEFAULT_PRINTER = 'vut6178pqs7xda@print.epsonconnect.com';
+function printerEmail() { return ((data.business && data.business.printerEmail) || DEFAULT_PRINTER).trim(); }
+function homeReady() { return mailReady() && !!printerEmail(); }
+let homeBusy = false;
+$('btnHome').addEventListener('click', async () => {
+  if (homeBusy || !homeReady()) return;
+  homeBusy = true; const btn = $('btnHome'); btn.disabled = true; btn.textContent = 'Sending to the printer…';
+  setStatus('Sending the invoice to the printer at home…');
+  try {
+    const note = await finalize(); if (note === null) throw new Error('not_ready');
+    lastNote = note;
+    const pdf = await makeInvoicePdf(); if (!pdf) throw new Error('pdf');
+    const n = cur.number;
+    await callSync('sendInvoice', { to: printerEmail(), subject: `Invoice ${n}`, body: '', fileName: pdfName(), pdf: pdf.output('datauristring').split(',')[1] }, { u: data.business.mailUrl, k: cfg.k, r: cfg.r });
+    startFresh(n, 'was sent to the printer at home (it prints in a minute or two)');
+  } catch (e) {
+    const m = String((e && e.message) || '');
+    setStatus(m === 'pdf' ? "The invoice PDF couldn't be made. Try again." : m === 'not_ready' ? 'The invoice is missing something. Check it and try again.'
+      : m.startsWith('mail:') ? "It didn't reach the printer: " + m.slice(5).trim() + '.' : "It didn't reach the printer: " + errText(e) + '. Nothing was lost, so try again.', true);
+  } finally { homeBusy = false; btn.disabled = false; btn.textContent = 'Print at home'; }
+});
 function renderAttn() {
+  if ($('btnHome')) $('btnHome').hidden = !homeReady();
   const c = cust(), inp = $('invAttn'); if (!inp) return;
   if (document.activeElement !== inp) inp.value = curAttn();
   const names = new Set([custAttn(c), ...data.history.filter(h => h.customerId === c.id && h.attn).map(h => h.attn)].map(x => (x || '').trim()).filter(Boolean));
@@ -1790,7 +1814,7 @@ function blockedHere() {
 /* ---------- Look it over first: Print, Save PDF and Email all show the invoice and ask Lori to tick
    that the dates, the prices (and for email, who it goes to) are right before anything happens. ---------- */
 let reviewPass = '';
-const REVIEW_VERB = { btnPrint: 'Print it', btnPdf: 'Save the PDF', btnEmail: 'Send it' };
+const REVIEW_VERB = { btnPrint: 'Print it', btnPdf: 'Save the PDF', btnEmail: 'Send it', btnHome: 'Print it at home' };
 function openReview(id) {
   const c = cust(), used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount || x.item));
   const noDate = used.filter(x => !x.date).length, noAmt = used.filter(x => !(cents(x.amount) > 0)).length;
@@ -1839,7 +1863,7 @@ function openReview(id) {
   box.querySelector('.modal').scrollTop = 0;
 }
 function closeReview() { const b = $('reviewBox'); if (b) b.remove(); }
-['btnPrint', 'btnPdf', 'btnEmail'].forEach(id => $(id).addEventListener('click', e => {
+['btnPrint', 'btnPdf', 'btnEmail', 'btnHome'].forEach(id => $(id).addEventListener('click', e => {
   if (reviewPass === id) { reviewPass = ''; return; }
   reviewPass = '';
   if (IN_PREVIEW) return;
@@ -1999,7 +2023,12 @@ function mailSettingsHtml() {
     <p class="hint">With this set, <b>Email it</b> sends the invoice straight from here with the PDF attached. No Gmail tab and no paperclip.</p>
     <label for="mailUrl">Email sending link (made in Lori's Google account)<input id="mailUrl" value="${esc(u)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label>
     <div class="actions"><button type="button" id="mailSave">Save link</button>${u ? '<button type="button" id="mailTest">Send a test email</button>' : ''}</div>
-    <div class="status" id="mailMsg" role="status" aria-live="polite"></div>`;
+    <div class="status" id="mailMsg" role="status" aria-live="polite"></div>
+    <h2 id="printerHead">Printer at home</h2>
+    <p class="hint"><b>Print at home</b> emails the invoice to the Epson printer, and it prints by itself. Lori's email has to be on the printer's Approved Senders list (Epson Connect).</p>
+    <label for="printerEmail">Printer's email address<input id="printerEmail" type="email" value="${esc(printerEmail())}" autocomplete="off" spellcheck="false"></label>
+    <div class="actions"><button type="button" id="printerSave">Save printer</button></div>
+    <div class="status" id="printerMsg" role="status" aria-live="polite"></div>`;
 }
 $('settingsPanel').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2007,6 +2036,11 @@ $('settingsPanel').addEventListener('click', async e => {
     const v = $('mailUrl').value.trim();
     if (v && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)) { $('mailMsg').textContent = 'That link should start with https://script.google.com/macros/s/ and end with /exec.'; return; }
     data.business.mailUrl = v; save(); syncNow(); renderSettings(); $('mailMsg').textContent = v ? 'Saved. Press Send a test email to check it.' : 'Turned off. Email it goes back to opening Gmail.'; return;
+  }
+  if (b.id === 'printerSave') {
+    const v = $('printerEmail').value.trim();
+    if (v && emailProblem(v)) { $('printerMsg').textContent = emailProblem(v); return; }
+    data.business.printerEmail = v || DEFAULT_PRINTER; save(); syncNow(); renderAll(); $('printerMsg').textContent = 'Saved.'; return;
   }
   if (b.id === 'mailTest') {
     $('mailMsg').textContent = 'Sending a test email…';
@@ -4135,7 +4169,7 @@ function openFinish() {
   $('mActions').innerHTML = `<div class="m-sheet-title">Invoice ${esc(cur.number)} · ${esc(cust().label)} · ${money(totals().total)}</div>
     <button type="button" data-act="btnPrint">Print</button>
     <button type="button" data-act="btnPdf">Save PDF</button>
-    <button type="button" data-act="btnEmail">Email</button>`;
+    <button type="button" data-act="btnEmail">Email</button>${homeReady() ? '<button type="button" data-act="btnHome">Print at home</button>' : ''}`;
   $('mSheet').hidden = false; document.body.classList.add('sheet-open');
 }
 $('mFinish').addEventListener('click', openFinish);
