@@ -478,7 +478,10 @@ ol.how{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;fon
 .p-bill .lbl{font-weight:700}
 .p-bill .bt{white-space:pre-line}
 .p-bill .bt1{font-weight:700;font-size:19px}
-.p-table th,.p-table td:first-child,.p-table td:nth-child(2){white-space:nowrap}
+.p-table th,.p-table td:first-child,.p-table td.nw{white-space:nowrap}
+.p-table td.place{width:34%}
+.paper.dense .p-table{font-size:12.5px}.paper.dense .p-table td{height:18px;padding-top:2px;padding-bottom:2px}
+.paper.xdense .p-table{font-size:11px}.paper.xdense .p-table td{height:15px;padding-top:1px;padding-bottom:1px}
 .p-table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 .p-table th{text-align:left;font-weight:700;border-bottom:1.5px solid var(--ink);padding:3px 6px 3px 0}
 .p-table td{border-bottom:1px solid var(--ink);padding:3px 6px 3px 0;height:22px;vertical-align:bottom}
@@ -1644,8 +1647,10 @@ function renderPaper() {
   const cs = colset(cols);
   const head = `<tr><th>${cols === 'trip' || cols === 'time' ? 'Date of Trip' : cols === 'item' ? 'Date' : 'Date'}</th>${cs.pre.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}${cs.noPlaces ? '' : `<th>${colLabel(cs, 'pickup')}</th><th>${colLabel(cs, 'dropoff')}</th>`}${cs.post.map(k => `<th>${colLabel(cs, k)}</th>`).join('')}<th class="amt">Amount</th></tr>`;
   const used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount || x.item));
-  let rows = used.map(x => `<tr><td>${esc(fmtTripDate(x.date))}</td>${cs.pre.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}${cs.noPlaces ? '' : `<td>${esc(x.pickup)}</td><td>${esc(x.dropoff)}</td>`}${cs.post.map(k => `<td>${esc(x[k] || '')}</td>`).join('')}<td class="amt">${x.amount !== '' ? money(cents(x.amount)) : ''}</td></tr>`).join('');
+  let rows = used.map(x => `<tr><td>${esc(fmtTripDate(x.date))}</td>${cs.pre.map(k => `<td${k === 'member' ? ' class="nw"' : ''}>${esc(x[k] || '')}</td>`).join('')}${cs.noPlaces ? '' : `<td class="place">${esc(x.pickup)}</td><td class="place">${esc(x.dropoff)}</td>`}${cs.post.map(k => `<td class="nw">${esc(x[k] || '')}</td>`).join('')}<td class="amt">${x.amount !== '' ? money(cents(x.amount)) : ''}</td></tr>`).join('');
   const span = (cs.noPlaces ? 2 : 4) + cs.pre.length + cs.post.length;
+  $('paper').classList.toggle('dense', used.length > 14 && used.length <= 24);
+  $('paper').classList.toggle('xdense', used.length > 24);
   for (let k = used.length; k < 6; k++) rows += `<tr>${'<td></td>'.repeat(span)}</tr>`;
   $('paper').innerHTML = `
     <div class="p-title">INVOICE</div><hr class="p-rule">
