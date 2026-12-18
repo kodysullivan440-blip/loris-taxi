@@ -1457,6 +1457,16 @@ $('onceForm').addEventListener('click', e => {
   cur.customerId = c.id; cur.once = null;
   renderAll(); whoSay(`Saved. ${c.label} is now on your list.`);
 });
+/* An invoice that was already made is open and she picks a different customer: that means a new invoice, never a change to the old one. */
+function leaveOldInvoice(toId) {
+  if (!cur || !cur.uid || toId === cur.customerId || !data.history.some(h => h.uid === cur.uid)) return false;
+  const was = cur.number;
+  clearTimeout(editSaveTimer);
+  newInvoice(toId === ONCE ? cur.customerId : toId);
+  if (toId === ONCE) cur.customerId = ONCE;
+  cur.leftOld = was;
+  return true;
+}
 function whoClick(e) {
   if (e.target.id === 'btnWelcome') { openSettings(); return; }
   if (e.target.id === 'mChange') { pickOpen = true; renderWho(); return; }
@@ -1464,11 +1474,13 @@ function whoClick(e) {
   const x = e.target.closest('button[data-once],button[data-new]');
   if (x) {
     const isNew = x.hasAttribute('data-new');
+    if (leaveOldInvoice(ONCE)) setStatus(`Invoice #${cur.leftOld} was not changed. This is a new invoice, #${cur.number}.`);
     if (cur.customerId !== ONCE || !cur.once || cur.once.isNew !== isNew) cur.once = { ...blankOnce(), isNew };
     cur.customerId = ONCE; whoSay('');
     renderAll(); if (!document.body.classList.contains('m')) $('oName').focus(); return;
   }
   const b = e.target.closest('button[data-id]'); if (!b) return;
+  if (leaveOldInvoice(b.dataset.id)) { renderAll(); setStatus(`Invoice #${cur.leftOld} was not changed. This is a new invoice, #${cur.number}, for ${cust().label}.`); return; }
   cur.customerId = b.dataset.id; cur.once = null; whoSay('');
   const c = cust();
   // swap in this customer's client wherever the trip is blank or still shows someone from another customer's list
@@ -2112,7 +2124,9 @@ $('history').addEventListener('click', e => {
   const h = data.history.find(x => x.uid === b.dataset.open); if (!h) return;
   cur = { uid: h.uid, offline: !!h.offline, customerId: h.customerId, number: h.number, date: h.date, trips: sortTrips(clone(h.trips)), once: h.once ? { ...clone(h.once), isNew: false } : null, attn: h.attn || '', attnSet: h.attn != null, attnFor: h.customerId };
   if (cur.customerId !== ONCE && !data.customers.find(c => c.id === cur.customerId)) setStatus('That customer was deleted, so the address may not match.', true);
-  renderAll(); $('mailPick').hidden = true; $('sharePanel').hidden = true; setStatus(`Invoice #${h.number} is open. Change anything you need (it saves by itself), then Print, Save PDF or Email it.`);
+  renderAll(); $('mailPick').hidden = true; $('sharePanel').hidden = true; setStatus(h.emailedTo
+    ? `Careful: invoice #${h.number} was already emailed to ${h.emailedTo}. Only change it to FIX that invoice. For new rides, press New invoice instead.`
+    : `Invoice #${h.number} is open. Only change it to FIX this invoice (it saves by itself). For new rides, press New invoice instead.`, !!h.emailedTo);
   if (document.body.classList.contains('m')) { pickOpen = false; setView('invoice'); } else $('btnPrint').scrollIntoView({ block: 'center', behavior: 'smooth' });
 });
 /* Editing an invoice that was already made: any change in the trips section saves to that invoice by itself. */
