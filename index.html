@@ -287,6 +287,7 @@ input.bad-input{border-color:var(--warn)!important;box-shadow:0 0 0 2px var(--wa
 .rv-check input{width:26px;height:26px;flex:none;margin:0}
 .rv-check.on{border-color:#2e7d32;background:#eef7ee}
 .rv-btns{display:flex;gap:10px;flex-wrap:wrap}.rv-btns button{flex:1 1 200px;min-height:52px;font-size:17px}
+.ao-btns{flex-direction:column}.ao-btns button{flex:none;padding:12px 14px}
 .rv-go:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:520px){.modal-wrap{align-items:flex-end;padding:0}.modal{border-radius:16px 16px 0 0;max-height:92vh}}
 /* ---------- simple version: invoices and trip sheets only ---------- */
@@ -2104,7 +2105,7 @@ function renderHistory() {
   const counts = {}; data.history.forEach(h => { counts[h.number] = (counts[h.number] || 0) + 1; });
   const list = data.history.slice().sort((a, b) => (Number(b.number) || 0) - (Number(a.number) || 0)).slice(0, 80);
   $('history').innerHTML = list.length ? list.map(h => `
-    <div class="hrow"><b>#${esc(h.number)}</b><span>${esc(h.label)}${h.emailedTo ? `<small class="muted"> · emailed to ${esc(h.emailedTo)}</small>` : ''}${counts[h.number] > 1 ? '<span class="dup">Two invoices have this number. Open one and change its number.</span>' : ''}</span><span class="hd">${esc(fmtInvDate(h.date))}</span><span class="ht">${money(h.total)}</span><button type="button" class="small" data-open="${esc(h.uid)}">${document.body.classList.contains('m') ? 'Open / Edit' : 'Open to edit or reprint'}</button>
+    <div class="hrow"><b>#${esc(h.number)}</b><span>${esc(h.label)}${h.emailedTo ? `<small class="muted"> · emailed to ${esc(h.emailedTo)}</small>` : ''}${counts[h.number] > 1 ? '<span class="dup">Two invoices have this number. Open one and change its number.</span>' : ''}</span><span class="hd">${esc(fmtInvDate(h.date))}</span><span class="ht">${money(h.total)}</span><button type="button" class="small" data-open="${esc(h.uid)}">Open</button>
       ${isDriver() ? '' : `<button type="button" class="small" data-hdel="${esc(h.uid)}">${pendingHistDel === h.uid ? 'Press again to remove' : 'Remove'}</button>`}</div>`).join('')
     : `<p class="empty">Nothing yet. Your first invoice will be #${nextNumber()}.</p>`;
 }
@@ -2122,13 +2123,50 @@ $('history').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-open]'); if (!b) return;
   const h = data.history.find(x => x.uid === b.dataset.open); if (!h) return;
+  askOpen(h);
+});
+/* Opening an old invoice asks first: most of the time she wants a NEW invoice for the same people, not to change the old one. */
+function askOpen(h) {
+  const box = document.createElement('div'); box.className = 'modal-wrap no-print';
+  const who = h.label || 'this customer';
+  box.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="aoTitle">
+    <h2 id="aoTitle">Invoice #${esc(h.number)}</h2>
+    <p style="margin:0;font-size:17px">${esc(who)} · ${esc(fmtInvDate(h.date))} · ${money(h.total)}${h.emailedTo ? `<br><b>Already emailed to ${esc(h.emailedTo)}.</b>` : ''}</p>
+    <p style="margin:0;font-size:17px">What do you want to do?</p>
+    <div class="rv-btns ao-btns">
+      <button type="button" class="primary" data-ao="new">Bill NEW rides for ${esc(who)}<br><small style="font-weight:400">Makes a new invoice with a new number. Same riders and places, dates left blank. #${esc(h.number)} stays as it is.</small></button>
+      <button type="button" data-ao="fix">Fix a mistake on #${esc(h.number)} or print it again</button>
+      <button type="button" data-ao="x">Cancel</button>
+    </div></div>`;
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.addEventListener('click', ev => {
+    const k = ev.target.closest('[data-ao]'); if (!k && ev.target !== box) return;
+    const what = k ? k.dataset.ao : 'x'; close();
+    if (what === 'fix') openOld(h);
+    else if (what === 'new') copyOld(h);
+  });
+  const go = box.querySelector('[data-ao="new"]'); if (go) go.focus();
+}
+function copyOld(h) {
+  const known = h.customerId !== ONCE && data.customers.some(c => c.id === h.customerId);
+  newInvoice(known ? h.customerId : cur.customerId);
+  if (h.customerId === ONCE && h.once) { cur.customerId = ONCE; cur.once = { ...clone(h.once), isNew: false }; }
+  const seen = new Set(), rows = [];
+  (h.trips || []).forEach(t => { const k = [t.client, t.member, t.pickup, t.dropoff, t.amount, t.ride].join('|'); if (seen.has(k)) return; seen.add(k); rows.push({ ...clone(t), date: '', time: '', logId: undefined }); });
+  cur.trips = rows.length ? rows : [blankTrip(cust())];
+  $('mailPick').hidden = true; $('sharePanel').hidden = true;
+  renderAll(); setStatus(`New invoice #${cur.number}. Put in the date of each ride (they're blank on purpose). Invoice #${h.number} was not changed.`);
+  if (document.body.classList.contains('m')) { pickOpen = false; setView('invoice'); } else $('secTrips').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function openOld(h) {
   cur = { uid: h.uid, offline: !!h.offline, customerId: h.customerId, number: h.number, date: h.date, trips: sortTrips(clone(h.trips)), once: h.once ? { ...clone(h.once), isNew: false } : null, attn: h.attn || '', attnSet: h.attn != null, attnFor: h.customerId };
   if (cur.customerId !== ONCE && !data.customers.find(c => c.id === cur.customerId)) setStatus('That customer was deleted, so the address may not match.', true);
   renderAll(); $('mailPick').hidden = true; $('sharePanel').hidden = true; setStatus(h.emailedTo
     ? `Careful: invoice #${h.number} was already emailed to ${h.emailedTo}. Only change it to FIX that invoice. For new rides, press New invoice instead.`
     : `Invoice #${h.number} is open. Only change it to FIX this invoice (it saves by itself). For new rides, press New invoice instead.`, !!h.emailedTo);
   if (document.body.classList.contains('m')) { pickOpen = false; setView('invoice'); } else $('btnPrint').scrollIntoView({ block: 'center', behavior: 'smooth' });
-});
+}
 /* Editing an invoice that was already made: any change in the trips section saves to that invoice by itself. */
 let editSaveTimer = 0;
 function scheduleEditSave(e) {
