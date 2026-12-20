@@ -1881,12 +1881,24 @@ function smartChecks(c, used) {
 }
 /* Distance by road (OpenStreetMap), so a price can be compared with her rate per km. */
 const GEO = {};
+const TOWNS = { listowel: [43.7348, -80.953], atwood: [43.677, -81.012], stratford: [43.370, -80.982], kitchener: [43.451, -80.493], waterloo: [43.464, -80.520],
+  wingham: [43.888, -81.311], mitchell: [43.466, -81.196], seaforth: [43.555, -81.393], gorrie: [43.874, -81.103], milverton: [43.565, -80.922], palmerston: [43.834, -80.846],
+  harriston: [43.904, -80.874], goderich: [43.743, -81.711], london: [42.984, -81.246], guelph: [43.545, -80.248], elmira: [43.599, -80.557], 'st jacobs': [43.539, -80.554],
+  brussels: [43.744, -81.250], clinton: [43.617, -81.540], 'mount forest': [43.979, -80.735], drayton: [43.757, -80.669], monkton: [43.595, -81.087], belgrave: [43.817, -81.334],
+  sarnia: [42.975, -82.404], woodstock: [43.130, -80.747], cambridge: [43.360, -80.312], 'new hamburg': [43.378, -80.708], 'st marys': [43.260, -81.141], exeter: [43.347, -81.481],
+  fordwich: [43.877, -81.028], ethel: [43.737, -81.155], newton: [43.629, -80.876], wallace: [43.770, -80.880] };
+const kmApart = (a, b) => { const R = 6371, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+/* Only trust a spot on the map when it's where the words say: in the town she named, or near Listowel when she named none. */
 async function geoPoint(q) {
   const k = normName(q); if (!k || k.length < 4) return null;
   if (k in GEO) return GEO[k];
+  const town = Object.keys(TOWNS).find(t => (' ' + k + ' ').includes(' ' + t + ' '));
+  const at = town ? TOWNS[town] : TOWNS.listowel, within = town ? 10 : 15;
   try {
-    const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1&lang=en&lat=43.7348&lon=-80.953&bbox=-83.5,42.0,-78.5,45.5`)).json();
-    const f = (j.features || [])[0]; GEO[k] = f ? f.geometry.coordinates : null;
+    const j = await (await fetch(`https://photon.komoot.io/api/${String.fromCharCode(63)}q=${encodeURIComponent(q)}&limit=6&lang=en&lat=${at[0]}&lon=${at[1]}`)).json();
+    const f = (j.features || []).find(f => kmApart(at, [f.geometry.coordinates[1], f.geometry.coordinates[0]]) <= within);
+    GEO[k] = f ? f.geometry.coordinates : null;
   } catch (e) { return null; }
   return GEO[k];
 }
@@ -1902,7 +1914,7 @@ async function priceChecks(c, used) {
   for (const x of used.slice(0, 15)) {
     const amt = cents(x.amount); if (!(amt > 0) || !x.pickup || !x.dropoff) continue;
     const u = x.client && usualPrice(c.id, x.client); if (u && u.all.includes(amt)) continue;   // a set price she always charges
-    const km = await roadKm(x.pickup, x.dropoff); if (!km || km < 0.5) continue;
+    const km = await roadKm(x.pickup, x.dropoff); if (!km || km < 6) continue;   // in-town rides have their own flat prices
     out.checked++;
     const est = Math.round(km * rate * 100), off = (amt - est) / est, offRound = (amt - 2 * est) / (2 * est);
     if (Math.abs(off) <= 0.10 || Math.abs(offRound) <= 0.10) continue;
