@@ -2328,9 +2328,9 @@ function sheetHtml(id, shift) {
   if (id === 'record' && shift) return filledRecordHtml(shift);
   if (id === 'record' || id === 'riverview') {
     const cols = id === 'record'
-      ? ['Time', 'Pick up location (EXACT)', 'Drop off location (EXACT)', '# of People', '# of stops', 'Received ($)', 'Payment type', 'Additional comments']
+      ? ['Time', 'Pick up location (EXACT)', 'Drop off location (EXACT)', '# of People', '# of stops', 'Received ($)', 'Payment type', 'Gas deductions', 'Additional comments']
       : ['Time', 'Pick up location (EXACT)', 'Drop off location (EXACT)', 'First Name', 'Last Name', 'Received ($)', 'Payment type'];
-    const widths = id === 'record' ? [8, 16, 16, 7, 7, 9, 9, 16] : [9, 19, 19, 13, 13, 10, 10];
+    const widths = id === 'record' ? [8, 16, 16, 6, 6, 9, 9, 9, 21] : [9, 19, 19, 13, 13, 10, 10];
     return `<div class="sh port"><h1>${id === 'record' ? 'Trip Record' : 'RiverView Trips'}</h1>
       <div class="meta"><span>Company: <b>Lori’s TAXI</b></span><span>Date: ${line('1.3in')}</span><span>Driver: ${line('1.3in')}</span></div>
       <div class="meta"><span>Vehicle: ${line('1.4in')}</span><span>Start mileage: ${line('1.1in')}</span><span>End mileage: ${line('1.1in')}</span></div>
@@ -3424,13 +3424,13 @@ function filledRecordHtml(s) {
   let html = '';
   for (let pg = 0; pg < pages; pg++) {
     const chunk = trips.slice(pg * per, pg * per + per);
-    const rows = chunk.map(x => `<tr>${cell(hm(x.pickupAt) + (x.dropoffAt ? '–' + hm(x.dropoffAt) : ''))}${cell(x.pickup)}${cell(x.dropoff)}${cell(x.people || '')}${cell(x.stops || '')}${cell(money(cents(x.amount)))}${cell(PAY[x.pay] + ((x.pay === 'tab' || x.pay === 'account') ? ' – ' + customerName(x) : ''))}${cell([x.rider, (x.stopList || []).length ? 'Stops: ' + x.stopList.map(s => s.name || hm(s.at)).join('; ') : '', x.note].filter(Boolean).join('. '))}</tr>`).join('')
-      + blankRows(per - chunk.length, 8);
+    const rows = chunk.map(x => `<tr>${cell(hm(x.pickupAt) + (x.dropoffAt ? '–' + hm(x.dropoffAt) : ''))}${cell(x.pickup)}${cell(x.dropoff)}${cell(x.people || '')}${cell(x.stops || '')}${cell(money(cents(x.amount)))}${cell(PAY[x.pay] + ((x.pay === 'tab' || x.pay === 'account') ? ' – ' + customerName(x) : ''))}<td class="fill"></td>${cell([x.rider, (x.stopList || []).length ? 'Stops: ' + x.stopList.map(s => s.name || hm(s.at)).join('; ') : '', x.note].filter(Boolean).join('. '))}</tr>`).join('')
+      + blankRows(per - chunk.length, 9);
     html += `<div class="sh port"><h1>Trip Record${pages > 1 ? ` <small>(page ${pg + 1} of ${pages})</small>` : ''}</h1>
       <div class="meta"><span>Company: <b>Lori’s TAXI</b></span><span>Date: ${val(niceDate(isoDate(s.startedAt)), '1.3in')}</span><span>Driver: ${val(s.driver, '1.3in')}</span></div>
       <div class="meta"><span>Vehicle: ${val(s.vehicle, '1.4in')}</span><span>Start mileage: ${val(s.startKm, '1.1in')}</span><span>End mileage: ${val(s.endKm, '1.1in')}</span></div>
-      <table style="margin-top:12px"><colgroup>${[9, 16, 16, 6, 6, 9, 15, 23].map(w => `<col style="width:${w}%">`).join('')}</colgroup>
-        <thead><tr>${['Time', 'Pick up location (EXACT)', 'Drop off location (EXACT)', '# of People', '# of stops', 'Received ($)', 'Payment type', 'Additional comments'].map(c => `<th>${c}</th>`).join('')}</tr></thead>
+      <table style="margin-top:12px"><colgroup>${[9, 15, 15, 6, 6, 8, 14, 8, 19].map(w => `<col style="width:${w}%">`).join('')}</colgroup>
+        <thead><tr>${['Time', 'Pick up location (EXACT)', 'Drop off location (EXACT)', '# of People', '# of stops', 'Received ($)', 'Payment type', 'Gas deductions', 'Additional comments'].map(c => `<th>${c}</th>`).join('')}</tr></thead>
         <tbody>${rows}</tbody></table>
       ${pg === pages - 1 ? `<div class="foot"><span>TOTAL RECEIVED CASH ($): ${val(money(t.cash), '1.1in')}</span><span>SIGNATURE: ${line('1.4in')}</span>
         <span>TOTAL RECEIVED E-TRANS($): ${val(money(t.etransfer), '1in')}</span><span>E-Transfer Email - Lori.home69@gmail.com</span>
