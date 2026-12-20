@@ -288,6 +288,8 @@ input.bad-input{border-color:var(--warn)!important;box-shadow:0 0 0 2px var(--wa
 .rv-check.on{border-color:#2e7d32;background:#eef7ee}
 .rv-btns{display:flex;gap:10px;flex-wrap:wrap}.rv-btns button{flex:1 1 200px;min-height:52px;font-size:17px}
 .ao-btns{flex-direction:column}.ao-btns button{flex:none;padding:12px 14px}
+.rv-list{margin:6px 0 0;padding-left:20px;font-weight:400}.rv-list li{margin:3px 0}
+.rv-note{color:var(--muted,#666);font-size:14px}
 .rv-go:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:520px){.modal-wrap{align-items:flex-end;padding:0}.modal{border-radius:16px 16px 0 0;max-height:92vh}}
 /* ---------- simple version: invoices and trip sheets only ---------- */
@@ -1829,6 +1831,85 @@ function blockedHere() {
    that the dates, the prices (and for email, who it goes to) are right before anything happens. ---------- */
 let reviewPass = '';
 const REVIEW_VERB = { btnPrint: 'Print it', btnPdf: 'Save the PDF', btnEmail: 'Send it', btnHome: 'Print it at home' };
+/* ---------- Smart checks: compare this invoice with her past invoices and customers ---------- */
+const DEFAULT_KM_RATE = 2.5;
+function kmRate() { const v = Number(data.business && data.business.kmRate); return v > 0 ? v : DEFAULT_KM_RATE; }
+const normName = v => String(v || '').toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const firstName = v => normName(v).split(' ')[0] || '';
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dow = d => new Date(d + 'T12:00:00').getDay();
+function pastTrips(custId) { const out = []; data.history.forEach(h => { if (h.uid !== cur.uid && h.customerId === custId) (h.trips || []).forEach(t => out.push(t)); }); return out; }
+function usualPrice(custId, name) {
+  const fn = firstName(name); if (!fn) return null;
+  const counts = {};
+  pastTrips(custId).forEach(t => { if (firstName(t.client) === fn && cents(t.amount) > 0) counts[cents(t.amount)] = (counts[cents(t.amount)] || 0) + 1; });
+  const c = data.customers.find(c => c.id === custId);
+  ((c && c.clients) || []).forEach(k => { if (firstName(k.name) === fn && cents(k.amount) > 0) counts[cents(k.amount)] = (counts[cents(k.amount)] || 0) + 1; });
+  const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  return best ? { cents: Number(best[0]), all: Object.keys(counts).map(Number) } : null;
+}
+function smartChecks(c, used) {
+  const out = [];
+  if (!c || !c.id || cur.customerId === ONCE) return out;
+  /* 1. Riders who belong to a different customer */
+  const mineNames = new Set([...(c.clients || []).map(k => firstName(k.name)), ...pastTrips(c.id).map(t => firstName(t.client))].filter(Boolean));
+  const flagged = new Set();
+  used.forEach(x => {
+    normName(x.client).split(' ').filter(w => w.length > 2).forEach(fn => {
+      if (mineNames.has(fn) || flagged.has(fn)) return;
+      const other = data.customers.find(o => o.id !== c.id && ((o.clients || []).some(k => firstName(k.name) === fn) || pastTrips(o.id).some(t => firstName(t.client) === fn)));
+      if (other) { flagged.add(fn); out.push(`${fn[0].toUpperCase() + fn.slice(1)} has only been billed to ${other.label} before, never to ${c.label}. Is this the right customer?`); }
+    });
+  });
+  /* 2. A rider's usual price */
+  used.forEach(x => {
+    const amt = cents(x.amount); if (!(amt > 0) || !x.client) return;
+    const u = usualPrice(c.id, x.client); if (!u || u.all.includes(amt)) return;
+    if (Math.abs(amt - u.cents) / u.cents > 0.10) out.push(`${x.date ? fmtInvDate(x.date) + ': ' : ''}${x.client.trim()} is usually ${money(u.cents)} for ${c.label}. This says ${money(amt)}.`);
+  });
+  /* 3. Rides on an unusual day of the week (when all past rides fall on one weekday) */
+  const pastDays = pastTrips(c.id).map(t => t.date).filter(Boolean).map(dow);
+  if (pastDays.length >= 4 && pastDays.every(d => d === pastDays[0])) {
+    const odd = used.filter(x => x.date && dow(x.date) !== pastDays[0]);
+    if (odd.length) out.push(`${c.label} rides have always been on a ${DAYS[pastDays[0]]}. ${odd.map(x => fmtInvDate(x.date)).join(', ')} ${odd.length === 1 ? 'is' : 'are'} not. Check the date${odd.length === 1 ? '' : 's'}.`);
+  }
+  /* 4. A different email than past invoices for this customer */
+  const to = String(c.email || '').trim().toLowerCase();
+  const sentTo = [...new Set(data.history.filter(h => h.customerId === c.id && h.emailedTo).map(h => String(h.emailedTo).toLowerCase()))];
+  if (to && sentTo.length && !sentTo.includes(to)) out.push(`Past invoices for ${c.label} went to ${sentTo.join(', ')}. This one is set to go to ${to}.`);
+  return out;
+}
+/* Distance by road (OpenStreetMap), so a price can be compared with her rate per km. */
+const GEO = {};
+async function geoPoint(q) {
+  const k = normName(q); if (!k || k.length < 4) return null;
+  if (k in GEO) return GEO[k];
+  try {
+    const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1&lang=en&lat=43.7348&lon=-80.953&bbox=-83.5,42.0,-78.5,45.5`)).json();
+    const f = (j.features || [])[0]; GEO[k] = f ? f.geometry.coordinates : null;
+  } catch (e) { return null; }
+  return GEO[k];
+}
+async function roadKm(a, b) {
+  const p = await geoPoint(a), q = await geoPoint(b); if (!p || !q) return null;
+  try {
+    const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p[0]},${p[1]};${q[0]},${q[1]}${String.fromCharCode(63)}overview=false`)).json();
+    const r = (j.routes || [])[0]; return r ? r.distance / 1000 : null;
+  } catch (e) { return null; }
+}
+async function priceChecks(c, used) {
+  const rate = kmRate(), out = []; out.checked = 0;
+  for (const x of used.slice(0, 15)) {
+    const amt = cents(x.amount); if (!(amt > 0) || !x.pickup || !x.dropoff) continue;
+    const u = x.client && usualPrice(c.id, x.client); if (u && u.all.includes(amt)) continue;   // a set price she always charges
+    const km = await roadKm(x.pickup, x.dropoff); if (!km || km < 0.5) continue;
+    out.checked++;
+    const est = Math.round(km * rate * 100), off = (amt - est) / est, offRound = (amt - 2 * est) / (2 * est);
+    if (Math.abs(off) <= 0.10 || Math.abs(offRound) <= 0.10) continue;
+    out.push(`${x.date ? fmtInvDate(x.date) + ': ' : ''}${x.pickup.trim()} → ${x.dropoff.trim()} is about ${Math.round(km)} km, so ${money(est)} at $${rate.toFixed(2)}/km (${money(2 * est)} there and back). This says ${money(amt)}, ${Math.round(Math.abs(off) * 100)}% ${off > 0 ? 'higher' : 'lower'}.`);
+  }
+  return out;
+}
 function openReview(id) {
   const c = cust(), used = sortTrips(cur.trips.filter(x => x.date || x.pickup || x.dropoff || x.amount || x.item));
   const noDate = used.filter(x => !x.date).length, noAmt = used.filter(x => !(cents(x.amount) > 0)).length;
@@ -1849,6 +1930,7 @@ function openReview(id) {
   const resend = prev ? `This is invoice #${prev.number}, made ${fmtInvDate(prev.date)}${prev.emailedAt ? ' and already emailed' : ''}. If they already have it, don't send a changed copy with the same number. For new rides, make a new invoice instead.` : '';
   const warn = [onToday ? `${onToday} ride${onToday === 1 ? ' is' : 's are'} dated today (${fmtInvDate(today)}). Is that really the day of the ride?` : '', noAmt ? `${noAmt} ride${noAmt === 1 ? ' has' : 's have'} no amount.` : '',
     cur.date && dates.some(d => d > cur.date) ? 'A ride is dated after the invoice date.' : ''].filter(Boolean);
+  const smart = smartChecks(c, used);
   closeReview();
   const box = document.createElement('div'); box.className = 'modal-wrap'; box.id = 'reviewBox';
   box.innerHTML = `<div class="modal rv-modal" role="dialog" aria-modal="true" aria-labelledby="rvTitle">
@@ -1859,6 +1941,8 @@ function openReview(id) {
     ${dupes.length ? `<div class="rv-stop">Already billed: ${esc(dupes.join('; '))}. Take ${dupes.length === 1 ? 'it' : 'them'} off unless you're sure.</div>` : ''}
     ${noDate ? `<div class="rv-stop">${noDate} ride${noDate === 1 ? ' has' : 's have'} no date. Go back and pick the day of each ride first.</div>` : ''}
     ${warn.length ? `<div class="rv-warn">⚠ ${warn.map(esc).join(' ')}</div>` : ''}
+    ${smart.length ? `<div class="rv-warn">⚠ <b>Does this look right?</b><ul class="rv-list">${smart.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+    <div id="rvPrice" class="rv-note">Checking prices against distance…</div>
     <div class="rv-sheet" id="rvSheet"><div class="rv-zoom">${$('paper').outerHTML.replace(' id="paper"', '')}</div></div>
     ${checks.map(([k, t]) => `<label class="rv-check"><input type="checkbox" data-rv="${k}"><span>${t}</span></label>`).join('')}
     <div class="rv-btns"><button type="button" class="rv-back">Go back and fix it</button>
@@ -1866,6 +1950,10 @@ function openReview(id) {
   document.body.appendChild(box);
   const fit = () => { const sh = $('rvSheet'); if (sh) sh.querySelector('.rv-zoom').style.zoom = Math.min(1, (sh.clientWidth - 2) / 816); };
   fit(); window.addEventListener('resize', fit);
+  if (cur.customerId === ONCE || c.cols === 'item') $('rvPrice').remove();
+  else priceChecks(c, used).then(list => { const el = $('rvPrice'); if (!el) return;
+    if (list.length) { el.className = 'rv-warn'; el.innerHTML = `⚠ <b>Price check</b> ($${kmRate().toFixed(2)}/km)<ul class="rv-list">${list.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`; }
+    else if (list.checked) el.textContent = `✓ Prices look right for the distance (${list.checked} ride${list.checked === 1 ? '' : 's'} checked).`; else el.remove(); }).catch(() => { const el = $('rvPrice'); if (el) el.remove(); });
   box.addEventListener('change', () => {
     box.querySelectorAll('.rv-check').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
     box.querySelector('.rv-go').disabled = !!noDate || ![...box.querySelectorAll('[data-rv]')].every(x => x.checked);
@@ -2042,7 +2130,12 @@ function mailSettingsHtml() {
     <p class="hint"><b>Print at home</b> emails the invoice to the Epson printer, and it prints by itself. Lori's email has to be on the printer's Approved Senders list (Epson Connect).</p>
     <label for="printerEmail">Printer's email address<input id="printerEmail" type="email" value="${esc(printerEmail())}" autocomplete="off" spellcheck="false"></label>
     <div class="actions"><button type="button" id="printerSave">Save printer</button></div>
-    <div class="status" id="printerMsg" role="status" aria-live="polite"></div>`;
+    <div class="status" id="printerMsg" role="status" aria-live="polite"></div>
+    <h2 id="rateHead">Price check</h2>
+    <p class="hint">Before an invoice goes out, the app works out the distance by road and warns if a ride's price is more than 10% off this rate. Rides with a set price (like a rider who's always $190) are checked against that price instead.</p>
+    <label for="kmRate">Rate per kilometre ($)<input id="kmRate" type="number" step="0.05" min="0" inputmode="decimal" value="${esc(String(kmRate()))}"></label>
+    <div class="actions"><button type="button" id="rateSave">Save rate</button></div>
+    <div class="status" id="rateMsg" role="status" aria-live="polite"></div>`;
 }
 $('settingsPanel').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2050,6 +2143,11 @@ $('settingsPanel').addEventListener('click', async e => {
     const v = $('mailUrl').value.trim();
     if (v && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)) { $('mailMsg').textContent = 'That link should start with https://script.google.com/macros/s/ and end with /exec.'; return; }
     data.business.mailUrl = v; save(); syncNow(); renderSettings(); $('mailMsg').textContent = v ? 'Saved. Press Send a test email to check it.' : 'Turned off. Email it goes back to opening Gmail.'; return;
+  }
+  if (b.id === 'rateSave') {
+    const v = Number($('kmRate').value);
+    if (!(v > 0)) { $('rateMsg').textContent = 'Type the rate, like 2.50.'; return; }
+    data.business.kmRate = v; save(); syncNow(); $('rateMsg').textContent = `Saved: $${v.toFixed(2)} a kilometre.`; return;
   }
   if (b.id === 'printerSave') {
     const v = $('printerEmail').value.trim();
