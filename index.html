@@ -1739,7 +1739,8 @@ function keepInvoice() {
     if (n && usesClients(c)) {
       const latest = { member: (t.member || '').trim(), pickup: (t.pickup || '').trim(), dropoff: (t.dropoff || '').trim(), amount: t.amount ? (cents(t.amount) / 100).toFixed(2) : '' };
       const k = c.clients.find(x => x.name === n);
-      if (!k) c.clients.push({ name: n, ...latest });
+      const elsewhere = !k && data.customers.some(o => o.id !== c.id && (o.clients || []).some(x => normName(x.name).split(' ').some(w => w.length > 2 && normName(n).split(' ').includes(w))));
+      if (!k && !elsewhere) c.clients.push({ name: n, ...latest });   // don't copy another customer's rider onto this card
       else for (const f in latest) if (latest[f]) k[f] = latest[f];
       t.isNew = false;
     }
@@ -1856,8 +1857,13 @@ function smartChecks(c, used) {
   const flagged = new Set();
   used.forEach(x => {
     normName(x.client).split(' ').filter(w => w.length > 2).forEach(fn => {
-      if (mineNames.has(fn) || flagged.has(fn)) return;
-      const other = data.customers.find(o => o.id !== c.id && ((o.clients || []).some(k => firstName(k.name) === fn) || pastTrips(o.id).some(t => firstName(t.client) === fn)));
+      if (flagged.has(fn)) return;
+      const onMyCard = (c.clients || []).some(k => firstName(k.name) === fn);
+      /* Saved on another customer's card and not on this one: warn even if a past (possibly wrong) invoice billed them here. */
+      const card = !onMyCard && data.customers.find(o => o.id !== c.id && (o.clients || []).some(k => firstName(k.name) === fn));
+      if (card) { flagged.add(fn); out.push(`${fn[0].toUpperCase() + fn.slice(1)} is saved under ${card.label}, not ${c.label}. Is this the right customer?`); return; }
+      if (mineNames.has(fn)) return;
+      const other = data.customers.find(o => o.id !== c.id && pastTrips(o.id).some(t => firstName(t.client) === fn));
       if (other) { flagged.add(fn); out.push(`${fn[0].toUpperCase() + fn.slice(1)} has only been billed to ${other.label} before, never to ${c.label}. Is this the right customer?`); }
     });
   });
