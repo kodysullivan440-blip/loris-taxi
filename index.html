@@ -108,7 +108,7 @@ body.m header.top h1{font-size:26px;display:flex;flex-direction:column;gap:0;lin
 body.m header.top h1>span:first-child{font-size:14px;letter-spacing:.06em;text-transform:uppercase}
 body.m header.top h1 #mViewTitle{color:var(--fg)}
 body.m .toplinks{flex-wrap:nowrap;gap:6px;align-items:center}
-body.m #btnSheets,body.m #btnSettings,body.m #btnHome,body.m #btnInvoice{display:none}
+body.m #btnSheets,body.m #btnSettings,body.m #btnHome,body.m #btnInvoice,body.m #btnReceipts{display:none}
 body.m #btnNew{font-size:14px;min-height:36px;padding:6px 12px;border-radius:999px}
 body.m #btnNew::before{content:"+ "}
 body.m .sync-chip{font-size:12px;min-height:32px;padding:4px 10px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -150,7 +150,7 @@ body.m .hrow>span:nth-of-type(1){grid-area:b;color:var(--muted);font-size:15px}
 body.m .hrow .hd,body.m .hrow .ht{display:none}
 body.m .hrow>button{grid-area:c;align-self:center}
 /* bottom bar + tab bar */
-body.m .m-tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;
+body.m .m-tabs{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;
   background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
   border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .m-tabs button{border:0;background:none;min-height:50px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 11px var(--ui);color:var(--muted);border-radius:8px}
@@ -255,10 +255,10 @@ body.m .sheet-list{grid-template-columns:1fr}
 .sh .fillv{display:inline-block;border-bottom:1px solid #000;font-family:Arial,sans-serif;font-weight:700;padding:0 4px}
 .sh h1 small{font-size:14px}
 /* driver phones only log trips */
-body.driver #btnNew,body.driver #btnSheets,body.driver #btnDrive,body.driver #btnHome,body.driver #btnInvoice,body.driver #homePanel,body.driver #mainApp,body.driver .m-bar{display:none!important}
+body.driver #btnNew,body.driver #btnReceipts,body.driver .m-tabs [data-view="receipts"],body.driver #btnSheets,body.driver #btnDrive,body.driver #btnHome,body.driver #btnInvoice,body.driver #homePanel,body.driver #mainApp,body.driver .m-bar{display:none!important}
 body.driver .m-tabs{grid-template-columns:1fr 1fr!important}
 body.driver .m-tabs [data-view="home"],body.driver .m-tabs [data-view="invoice"],body.driver .m-tabs [data-view="past"],body.driver .m-tabs [data-view="sheets"]{display:none}
-body.m .m-tabs{grid-template-columns:repeat(5,1fr)}
+body.m .m-tabs{grid-template-columns:repeat(6,1fr)}
 body.m #btnDrive{display:none}
 .combo{display:flex;gap:6px;align-items:stretch;position:relative}
 .ac-box{position:absolute;left:0;right:0;top:100%;z-index:50;background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.18);margin-top:4px;max-height:320px;overflow:auto}
@@ -290,11 +290,13 @@ input.bad-input{border-color:var(--warn)!important;box-shadow:0 0 0 2px var(--wa
 .ao-btns{flex-direction:column}.ao-btns button{flex:none;padding:12px 14px}
 .rv-list{margin:6px 0 0;padding-left:20px;font-weight:400}.rv-list li{margin:3px 0}
 .rv-note{color:var(--muted,#666);font-size:14px}
+.rc-bycat{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;font-size:15px}.rc-bycat span{background:var(--soft,#f4f4f5);border-radius:8px;padding:4px 10px}
+.rc-newcat{border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px;margin:8px 0}
 .rv-go:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:520px){.modal-wrap{align-items:flex-end;padding:0}.modal{border-radius:16px 16px 0 0;max-height:92vh}}
 /* ---------- simple version: invoices and trip sheets only ---------- */
 body.lite #btnHome,body.lite #btnDrive,body.lite #mTabs [data-view="home"],body.lite #mTabs [data-view="drive"],body.lite #btnCopyDriver,body.lite #loggedBanner{display:none!important}
-body.m.lite .m-tabs{grid-template-columns:repeat(3,1fr)!important}
+body.m.lite .m-tabs{grid-template-columns:repeat(4,1fr)!important}
 /* ---------- fares, cash, time off, year summary ---------- */
 .steps-list{margin:6px 0;padding-left:22px}.steps-list li{margin:4px 0}
 .fare-hint{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:15px}
@@ -986,6 +988,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button class="small nav-btn" id="btnInvoice" type="button">Invoices</button>
       <button class="small" id="btnNew" type="button">New invoice</button>
       <button class="small nav-btn" id="btnDrive" type="button">Trips &amp; shifts</button>
+      <button class="small nav-btn" id="btnReceipts" type="button">Receipts</button>
       <button class="small" id="btnSheets" type="button">Trip sheets</button>
       <button class="small" id="btnSettings" type="button">Customers &amp; settings</button>
       <button class="small" id="btnSignOut" type="button" hidden>Sign out</button>
@@ -1034,7 +1037,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           <button type="button" class="primary" id="btnPrint">Print</button>
           <button type="button" id="btnPdf">Save PDF</button>
           <button type="button" id="btnEmail">Email it</button>
-          <button type="button" id="btnHome" hidden>Print at home</button>
+          <button type="button" id="btnPrintHome" hidden>Print at home</button>
         </div>
         <ol class="how" id="howDesk">
           <li><b>Print:</b> the print box opens. Press Print in it.</li>
@@ -1070,7 +1073,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   <button type="button" id="mPreview">Preview</button>
   <button type="button" class="primary" id="mFinish">Finish</button>
 </div>
-<nav class="m-tabs no-print" id="mTabs" aria-label="Sections"><button type="button" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></svg><span>Home</span></button><button type="button" data-view="invoice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/></svg><span>Invoice</span></button><button type="button" data-view="drive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/><path d="M5 11h14"/></svg><span>Drive</span></button><button type="button" data-view="sheets"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M10 4v16"/></svg><span>Sheets</span></button><button type="button" data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button></nav>
+<nav class="m-tabs no-print" id="mTabs" aria-label="Sections"><button type="button" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></svg><span>Home</span></button><button type="button" data-view="invoice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/></svg><span>Invoice</span></button><button type="button" data-view="drive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/><path d="M5 11h14"/></svg><span>Drive</span></button><button type="button" data-view="receipts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Receipts</span></button><button type="button" data-view="sheets"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M10 4v16"/></svg><span>Sheets</span></button><button type="button" data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button></nav>
 <div class="m-sheet no-print" id="mSheet" hidden>
   <div class="m-sheet-card" role="dialog" aria-modal="true">
     <div id="mActions"></div>
@@ -1193,7 +1196,7 @@ function upgrade(d) {
     users: (d.users || []).map(x => ({ ...x, _t: x._t || 1 })),
     sched: (d.sched || []).map(x => ({ ...x, _t: x._t || 1 })),
     timeoff: (d.timeoff || []).map(x => ({ ...x, _t: x._t || 1 })),
-    expenses: (d.expenses || []).map(x => ({ ...x, _t: x._t || 1 })),
+    expenses: (d.expenses || []).map(x => ({ ...x, cat: x.cat === 'Fuel' ? 'Gas' : x.cat, _t: x._t || 1 })),
     gone: d.gone || {},
     counter: d.counter || 0
   };
@@ -1299,9 +1302,9 @@ const DEFAULT_PRINTER = 'vut6178pqs7xda@print.epsonconnect.com';
 function printerEmail() { return ((data.business && data.business.printerEmail) || DEFAULT_PRINTER).trim(); }
 function homeReady() { return mailReady() && !!printerEmail(); }
 let homeBusy = false;
-$('btnHome').addEventListener('click', async () => {
+$('btnPrintHome').addEventListener('click', async () => {
   if (homeBusy || !homeReady()) return;
-  homeBusy = true; const btn = $('btnHome'); btn.disabled = true; btn.textContent = 'Sending to the printer…';
+  homeBusy = true; const btn = $('btnPrintHome'); btn.disabled = true; btn.textContent = 'Sending to the printer…';
   setStatus('Sending the invoice to the printer at home…');
   try {
     const note = await finalize(); if (note === null) throw new Error('not_ready');
@@ -1317,7 +1320,7 @@ $('btnHome').addEventListener('click', async () => {
   } finally { homeBusy = false; btn.disabled = false; btn.textContent = 'Print at home'; }
 });
 function renderAttn() {
-  if ($('btnHome')) $('btnHome').hidden = !homeReady();
+  if ($('btnPrintHome')) $('btnPrintHome').hidden = !homeReady();
   const c = cust(), inp = $('invAttn'); if (!inp) return;
   if (document.activeElement !== inp) inp.value = curAttn();
   const names = new Set([custAttn(c), ...data.history.filter(h => h.customerId === c.id && h.attn).map(h => h.attn)].map(x => (x || '').trim()).filter(Boolean));
@@ -1831,7 +1834,7 @@ function blockedHere() {
 /* ---------- Look it over first: Print, Save PDF and Email all show the invoice and ask Lori to tick
    that the dates, the prices (and for email, who it goes to) are right before anything happens. ---------- */
 let reviewPass = '';
-const REVIEW_VERB = { btnPrint: 'Print it', btnPdf: 'Save the PDF', btnEmail: 'Send it', btnHome: 'Print it at home' };
+const REVIEW_VERB = { btnPrint: 'Print it', btnPdf: 'Save the PDF', btnEmail: 'Send it', btnPrintHome: 'Print it at home' };
 /* ---------- Smart checks: compare this invoice with her past invoices and customers ---------- */
 const DEFAULT_KM_RATE = 2.5;
 function kmRate() { const v = Number(data.business && data.business.kmRate); return v > 0 ? v : DEFAULT_KM_RATE; }
@@ -1983,7 +1986,7 @@ function openReview(id) {
   box.querySelector('.modal').scrollTop = 0;
 }
 function closeReview() { const b = $('reviewBox'); if (b) b.remove(); }
-['btnPrint', 'btnPdf', 'btnEmail', 'btnHome'].forEach(id => $(id).addEventListener('click', e => {
+['btnPrint', 'btnPdf', 'btnEmail', 'btnPrintHome'].forEach(id => $(id).addEventListener('click', e => {
   if (reviewPass === id) { reviewPass = ''; return; }
   reviewPass = '';
   if (IN_PREVIEW) return;
@@ -2500,10 +2503,11 @@ function setPanels() {
   $('mainApp').hidden = settingsOpen || sheetsOpen || driveOpen || homeOpen || loginOpen;
   $('settingsPanel').hidden = !settingsOpen; $('sheetsPanel').hidden = !sheetsOpen; $('drivePanel').hidden = !driveOpen;
   $('btnSettings').textContent = settingsOpen && isDriver() ? 'Back' : 'Customers & settings';
-  const curBtn = { home: 'btnHome', invoice: 'btnInvoice', past: 'btnInvoice', drive: 'btnDrive', sheets: 'btnSheets', settings: 'btnSettings' }[mView];
-  ['btnHome', 'btnInvoice', 'btnDrive', 'btnSheets', 'btnSettings'].forEach(id => $(id).setAttribute('aria-current', id === curBtn ? 'page' : 'false'));
+  const curBtn = { receipts: 'btnReceipts', home: 'btnHome', invoice: 'btnInvoice', past: 'btnInvoice', drive: 'btnDrive', sheets: 'btnSheets', settings: 'btnSettings' }[mView];
+  ['btnHome', 'btnInvoice', 'btnReceipts', 'btnDrive', 'btnSheets', 'btnSettings'].forEach(id => $(id).setAttribute('aria-current', id === curBtn ? 'page' : 'false'));
 }
 $('btnSheets').addEventListener('click', () => go('sheets'));
+$('btnReceipts').addEventListener('click', () => go('receipts'));
 $('btnDrive').addEventListener('click', () => go('drive'));
 $('sheetsPanel').addEventListener('click', e => {
   const b = e.target.closest('[data-sheet]');
@@ -3847,12 +3851,14 @@ function yearCsv(y) {
 }
 
 /* ---------- Receipts: photos of every page become one PDF in Google Drive, plus a line on the Expenses list ---------- */
-const EXP_CATS = ['Fuel', 'Repairs & maintenance', 'Tires', 'Insurance', 'Licences & fees', 'Phone & internet', 'Office & supplies', 'Car wash & cleaning', 'Other'];
-let rcMonth = null, rcForm = null, rcBusy = false, pendingDelRc = null, rcNote = { t: '', bad: false };
+const EXP_CATS = ['Gas', 'Hardware', 'Repairs & maintenance', 'Tires', 'Insurance', 'Licences & fees', 'Phone & internet', 'Office & supplies', 'Car wash & cleaning', 'Other'];
+const NEW_CAT = '__new';
+function expCats() { const mine = (data.business && data.business.expCats) || []; return [...EXP_CATS.filter(c => c !== 'Other'), ...mine.filter(c => !EXP_CATS.includes(c)), 'Other']; }
+let rcNewCat = false, rcMonth = null, rcForm = null, rcBusy = false, pendingDelRc = null, rcNote = { t: '', bad: false };
 const monthName = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }); };
 function addMonths(ym, n) { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
 function rcSay(t, bad) { rcNote = { t, bad: !!bad }; const m = $('rcMsg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } if (t) setStatus(t, bad); }
-function blankRc() { return { id: null, pages: [], pdf: null, vendor: '', date: todayISO(), cat: 'Fuel', vehicle: '', total: '', hst: '', note: '' }; }
+function blankRc() { return { id: null, pages: [], pdf: null, vendor: '', date: todayISO(), cat: 'Gas', vehicle: '', total: '', hst: '', note: '' }; }
 function receiptFormHtml() {
   const f = rcForm, vendors = [...new Set((data.expenses || []).map(x => x.vendor).filter(Boolean))];
   return `<section class="step rc-form"><h3>${f.id ? 'Change this receipt' : 'Add a receipt'}</h3>
@@ -3868,14 +3874,17 @@ function receiptFormHtml() {
     <div class="fields">
       <label for="rcVendor">Who it's from<input id="rcVendor" data-rc="vendor" list="rcVendors" value="${esc(f.vendor)}" placeholder="e.g. Foxton Fuels" autocomplete="off"></label>
       <label for="rcDate">Date on the bill<input id="rcDate" type="date" data-rc="date" value="${esc(f.date)}"></label>
-      <label for="rcCat">What for<select id="rcCat" data-rc="cat">${EXP_CATS.map(c => `<option${c === f.cat ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label for="rcCat">What for<select id="rcCat" data-rc="cat">${(expCats().includes(f.cat) ? expCats() : [...expCats(), f.cat]).map(c => `<option${c === f.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}<option value="${NEW_CAT}">+ Make a new category…</option></select></label>
       <label for="rcCar">Which car (if any)<select id="rcCar" data-rc="vehicle"><option value="">All / none</option>${vehicles().map(v => `<option${v === f.vehicle ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <label for="rcTotal" class="money">Total paid<input id="rcTotal" data-rc="total" inputmode="decimal" value="${esc(f.total)}" placeholder="0.00"></label>
       <label for="rcHst" class="money">HST on the bill<input id="rcHst" data-rc="hst" inputmode="decimal" value="${esc(f.hst)}" placeholder="0.00"></label>
     </div>
+    ${rcNewCat ? `<div class="rc-newcat"><label for="rcCatName">Name of the new category<input id="rcCatName" placeholder="e.g. Oil changes" autocomplete="off" maxlength="40"></label>
+      <div class="actions"><button type="button" class="primary small" id="rcCatAdd">Add category</button><button type="button" class="small" id="rcCatCancel">Cancel</button></div></div>` : ''}
     <div class="actions"><button type="button" class="small" id="rcCalc">Work out 13% HST from the total</button></div>
     <label for="rcNote">Notes<input id="rcNote" data-rc="note" value="${esc(f.note)}" placeholder="e.g. Invoice 677276, August fuel"></label>
-    <div class="actions"><button type="button" class="primary big" id="rcSave"${rcBusy ? ' disabled' : ''}>${rcBusy ? 'Saving…' : 'Save receipt'}</button><button type="button" id="rcCancel">Cancel</button></div>
+    <div class="actions"><button type="button" class="primary big" id="rcSave"${rcBusy ? ' disabled' : ''}>${rcBusy ? 'Saving…' : 'Save receipt'}</button>${f.failed && !rcBusy ? '<button type="button" id="rcNoCopy">Save it without the photo</button>' : ''}<button type="button" id="rcCancel">Cancel</button></div>
+    ${f.id ? '' : '<p class="hint">The photo is optional. Without one, just keep the paper receipt.</p>'}
   </section>`;
 }
 function receiptsHtml() {
@@ -3883,22 +3892,24 @@ function receiptsHtml() {
   const list = (data.expenses || []).filter(x => !x.void && String(x.date).slice(0, 7) === rcMonth).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const tot = list.reduce((a, x) => a + cents(x.total), 0), hst = list.reduce((a, x) => a + cents(x.hst), 0);
   const folder = data.business && data.business.receiptsFolderUrl;
-  return `<button type="button" class="link back" id="yBack">‹ Home</button>
-    <div class="home-hero"><div><small>Bills and receipts the business paid</small><h2>Receipts</h2></div></div>
+  return `${mView === 'receipts' ? '' : '<button type="button" class="link back" id="yBack">‹ Home</button>'}
+    <div class="home-hero"><div><small>Gas, hardware and other bills the business paid</small><h2>Receipts</h2></div></div>
     <div class="status${rcNote.bad ? ' bad' : ''}" id="rcMsg" role="status" aria-live="polite">${esc(rcNote.t)}</div>
     ${rcForm ? receiptFormHtml() : `<button type="button" class="primary huge" id="rcAdd">+ Add a receipt</button>`}
     <div class="sched-head"><button type="button" data-rcm="-1" aria-label="Previous month">‹</button><b>${esc(monthName(rcMonth))}</b><button type="button" data-rcm="1" aria-label="Next month">›</button></div>
     <div class="money-grid"><div><small>Receipts</small><b>${list.length}</b></div><div><small>Total paid</small><b>${money(tot)}</b></div>
       <div><small>HST paid</small><b>${money(hst)}</b></div><div><small>Before HST</small><b>${money(tot - hst)}</b></div></div>
-    ${list.length ? `<div class="trip-rows">${list.map(x => `<div class="trip-row rc-row">
+    ${list.length ? `<p class="rc-bycat">${Object.entries(list.reduce((a, x) => { a[x.cat || 'Other'] = (a[x.cat || 'Other'] || 0) + cents(x.total); return a; }, {})).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span><b>${esc(c)}</b> ${money(v)}</span>`).join('')}</p>
+      <div class="trip-rows">${list.map(x => `<div class="trip-row rc-row">
         <div class="tr-time">${esc(niceDate(x.date))}</div>
         <div class="tr-what"><b>${esc(x.vendor)}</b><small>${esc(x.cat)}${x.vehicle ? ' · ' + esc(x.vehicle) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small>
-          ${x.fileUrl ? `<a class="map-link" href="${esc(x.fileUrl)}" target="_blank" rel="noopener">See the receipt (${x.pages || 1} page${x.pages === 1 ? '' : 's'})</a>` : '<small class="late">No copy saved</small>'}</div>
+          ${x.fileUrl ? `<a class="map-link" href="${esc(x.fileUrl)}" target="_blank" rel="noopener">See the receipt (${x.pages || 1} page${x.pages === 1 ? '' : 's'})</a>` : '<small>Paper receipt only</small>'}</div>
         <div class="tr-amt">${money(cents(x.total))}<small>HST ${money(cents(x.hst))}</small></div>
         <span class="fare-btns"><button type="button" class="small" data-rcedit="${esc(x.id)}">Change</button><button type="button" class="small" data-rcrm="${esc(x.id)}">${pendingDelRc === x.id ? 'Press again to remove' : 'Remove'}</button></span>
       </div>`).join('')}</div>` : '<p class="empty">No receipts for this month yet.</p>'}
     <div class="actions"><button type="button" id="rcCsv">Download ${esc(monthName(rcMonth))} for the accountant</button>
       ${folder ? `<a class="btn-link" href="${esc(folder)}" target="_blank" rel="noopener">Open the receipts folder in Google Drive</a>` : ''}</div>
+    ${(data.business.expCats || []).length ? `<p class="hint">Your own categories: ${data.business.expCats.map(c => `${esc(c)} <button type="button" class="link small" data-rccatrm="${esc(c)}" aria-label="Remove category ${esc(c)}">✕</button>`).join(' · ')}</p>` : ''}
     <p class="hint">Keep the paper copies too. Business records have to be kept for at least 6 years.</p>`;
 }
 function shrinkPhoto(file) {
@@ -3949,19 +3960,22 @@ async function saveReceipt() {
     Object.assign(x, { vendor: f.vendor.trim(), date: f.date, cat: f.cat, vehicle: f.vehicle, total: (cents(f.total) / 100).toFixed(2), hst: (cents(f.hst) / 100).toFixed(2), note: f.note.trim() });
     rcForm = null; save(); syncNow(); renderHome(); rcSay('Receipt changed.'); return;
   }
-  if (!f.pdf && !f.pages.length) return rcSay('Take a photo of each page first (or choose the PDF).', true);
-  if (!syncOn()) return rcSay('This device is not connected to the shared file, so the copy cannot be saved.', true);
+  const entry = () => ({ id: newId('x'), vendor: f.vendor.trim(), date: f.date, cat: f.cat, vehicle: f.vehicle, total: (cents(f.total) / 100).toFixed(2), hst: (cents(f.hst) / 100).toFixed(2), note: f.note.trim(), addedAt: Date.now() });
+  const keepNoCopy = why => { data.expenses.push(entry()); rcBusy = false; rcForm = null; rcMonth = f.date.slice(0, 7); save(); syncNow(); renderHome(); rcSay(`Saved: ${f.vendor.trim()}, ${money(cents(f.total))}.${why ? ' ' + why : ''}`); };
+  if (f.noCopy) return keepNoCopy("The photo wasn't saved. Keep the paper receipt.");
+  if (!f.pdf && !f.pages.length) return keepNoCopy('No photo was added. Keep the paper receipt.');
+  if (!syncOn()) return keepNoCopy("The photo couldn't be saved from this device. Keep the paper receipt.");
   rcBusy = true; renderHome(); rcSay('Saving the copy to Google Drive…');
   try {
     const dataB64 = f.pdf ? f.pdf.data : await pagesToPdf(f.pages);
     const name = `${f.date} ${f.vendor.trim()} $${(cents(f.total) / 100).toFixed(2)}`;
     const j = await callSync('receiptFile', { file: { date: f.date, name, type: 'application/pdf', data: dataB64 } });
-    data.expenses.push({ id: newId('x'), vendor: f.vendor.trim(), date: f.date, cat: f.cat, vehicle: f.vehicle, total: (cents(f.total) / 100).toFixed(2), hst: (cents(f.hst) / 100).toFixed(2), note: f.note.trim(), pages: f.pdf ? 1 : f.pages.length, fileUrl: j.url, fileId: j.fileId, addedAt: Date.now() });
+    data.expenses.push({ ...entry(), pages: f.pdf ? 1 : f.pages.length, fileUrl: j.url, fileId: j.fileId });
     if (j.folderUrl) data.business.receiptsFolderUrl = j.folderUrl;
     rcBusy = false; rcForm = null; rcMonth = f.date.slice(0, 7); save(); syncNow(); renderHome();
     rcSay(`Saved: ${f.vendor.trim()}, ${money(cents(f.total))}. The copy is in Google Drive.`);
   } catch (e) {
-    rcBusy = false; renderHome();
+    rcBusy = false; f.failed = true; renderHome();
     const m = String((e && e.message) || '');
     rcSay(m.startsWith('drive') ? 'Google Drive needs permission first (see the setup page), so it was not saved. Nothing is lost: press Save again after.' : "It couldn't be saved: " + errText(e) + '. Your photos are still here, so press Save receipt again.', true);
   }
@@ -3981,9 +3995,19 @@ $('homePanel').addEventListener('click', e => {
   if (homeSub !== 'receipts') return;
   const b = e.target.closest('button'); if (!b) return;
   const ds = b.dataset;
-  if (b.id === 'rcAdd') { rcForm = blankRc(); renderHome(); return; }
-  if (b.id === 'rcCancel') { rcForm = null; renderHome(); return; }
+  if (b.id === 'rcAdd') { rcForm = blankRc(); rcNewCat = false; renderHome(); return; }
+  if (b.id === 'rcCatCancel') { rcNewCat = false; renderHome(); return; }
+  if (b.id === 'rcCatAdd') {
+    const name = ($('rcCatName').value || '').trim().replace(/\s+/g, ' ');
+    if (!name) return rcSay('Type a name for the new category.', true);
+    const have = expCats().find(c => c.toLowerCase() === name.toLowerCase());
+    if (!have) { data.business.expCats = [...(data.business.expCats || []), name]; save(); syncNow(); }
+    rcForm.cat = have || name; rcNewCat = false; renderHome(); rcSay(have ? `"${have}" is already a category, so it's picked.` : `New category "${name}" added.`); return;
+  }
+  if (ds.rccatrm) { data.business.expCats = (data.business.expCats || []).filter(c => c !== ds.rccatrm); save(); syncNow(); renderHome(); rcSay(`"${ds.rccatrm}" removed from the list. Receipts already saved with it keep it.`); return; }
+  if (b.id === 'rcCancel') { rcForm = null; rcNewCat = false; renderHome(); return; }
   if (b.id === 'rcSave') { saveReceipt(); return; }
+  if (b.id === 'rcNoCopy') { rcForm.noCopy = true; saveReceipt(); return; }
   if (b.id === 'rcCalc') { if (cents(rcForm.total) > 0) { rcForm.hst = (Math.round(cents(rcForm.total) * 13 / 113) / 100).toFixed(2); const h = $('rcHst'); if (h) h.value = rcForm.hst; } else rcSay('Type the total first.', true); return; }
   if (b.id === 'rcCsv') { receiptsCsv(); return; }
   if (ds.rcm) { rcMonth = addMonths(rcMonth, Number(ds.rcm)); renderHome(); return; }
@@ -3997,6 +4021,7 @@ $('homePanel').addEventListener('click', e => {
 });
 $('homePanel').addEventListener('input', e => { const k = e.target.dataset.rc; if (k && rcForm) rcForm[k] = e.target.value; });
 $('homePanel').addEventListener('change', e => {
+  if (e.target.id === 'rcCat' && e.target.value === NEW_CAT) { rcNewCat = true; renderHome(); const n = $('rcCatName'); if (n) n.focus(); return; }
   const k = e.target.dataset.rc; if (k && rcForm) rcForm[k] = e.target.value;
   if ((e.target.id === 'rcCam' || e.target.id === 'rcPick') && e.target.files && e.target.files.length) addRcFiles([...e.target.files]);
 });
@@ -4298,7 +4323,7 @@ $('homePanel').addEventListener('click', e => {
 const PHONE = matchMedia('(max-width: 700px)');
 let mView = 'home', homeOpen = false;
 function openSettings() { if (!settingsOpen) go('settings'); }
-const VIEW_TITLES = { login: 'Sign in', home: 'Home', invoice: 'Invoice', past: 'Past invoices', drive: 'Drive', sheets: 'Trip sheets', settings: 'Settings' };
+const VIEW_TITLES = { login: 'Sign in', home: 'Home', invoice: 'Invoice', past: 'Past invoices', drive: 'Drive', sheets: 'Trip sheets', settings: 'Settings', receipts: 'Receipts' };
 function homeView() { return LITE ? 'invoice' : isDriver() ? 'drive' : 'home'; }
 function go(v) { setView(v); }
 function setView(v) {
@@ -4306,9 +4331,11 @@ function setView(v) {
   else if (isDriver() && v !== 'settings') v = 'drive';
   if (LITE && (v === 'home' || v === 'drive')) v = 'invoice';
   loginOpen = v === 'login';
+  const rcTab = v === 'receipts';
   if (v === 'home' && mView !== 'home') homeSub = null;
+  if (rcTab && mView !== 'receipts') { homeSub = 'receipts'; rcNote = { t: '', bad: false }; rcMonth = todayISO().slice(0, 7); rcForm = null; }
   mView = v;
-  settingsOpen = v === 'settings'; sheetsOpen = v === 'sheets'; driveOpen = v === 'drive'; homeOpen = v === 'home';
+  settingsOpen = v === 'settings'; sheetsOpen = v === 'sheets'; driveOpen = v === 'drive'; homeOpen = v === 'home' || rcTab;
   setPanels();
   if (loginOpen) renderLogin(); else if (settingsOpen) renderSettings(); else if (sheetsOpen) renderSheets(); else if (driveOpen) renderDrive(); else if (homeOpen) renderHome(); else renderAll();
   if (v === 'past' && !document.body.classList.contains('m')) setTimeout(() => $('secPast').scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);
@@ -4338,7 +4365,7 @@ function openFinish() {
   $('mActions').innerHTML = `<div class="m-sheet-title">Invoice ${esc(cur.number)} · ${esc(cust().label)} · ${money(totals().total)}</div>
     <button type="button" data-act="btnPrint">Print</button>
     <button type="button" data-act="btnPdf">Save PDF</button>
-    <button type="button" data-act="btnEmail">Email</button>${homeReady() ? '<button type="button" data-act="btnHome">Print at home</button>' : ''}`;
+    <button type="button" data-act="btnEmail">Email</button>${homeReady() ? '<button type="button" data-act="btnPrintHome">Print at home</button>' : ''}`;
   $('mSheet').hidden = false; document.body.classList.add('sheet-open');
 }
 $('mFinish').addEventListener('click', openFinish);
