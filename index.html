@@ -1196,7 +1196,7 @@ function upgrade(d) {
     users: (d.users || []).map(x => ({ ...x, _t: x._t || 1 })),
     sched: (d.sched || []).map(x => ({ ...x, _t: x._t || 1 })),
     timeoff: (d.timeoff || []).map(x => ({ ...x, _t: x._t || 1 })),
-    expenses: (d.expenses || []).map(x => ({ ...x, cat: x.cat === 'Fuel' ? 'Gas' : x.cat, _t: x._t || 1 })),
+    expenses: (d.expenses || []).map(x => ({ ...x, cat: x.cat === 'Fuel' ? 'Gas' : x.cat === 'Repairs & maintenance' ? 'Car maintenance & repairs' : x.cat, _t: x._t || 1 })),
     gone: d.gone || {},
     counter: d.counter || 0
   };
@@ -3851,7 +3851,7 @@ function yearCsv(y) {
 }
 
 /* ---------- Receipts: photos of every page become one PDF in Google Drive, plus a line on the Expenses list ---------- */
-const EXP_CATS = ['Gas', 'Hardware', 'Repairs & maintenance', 'Tires', 'Insurance', 'Licences & fees', 'Phone & internet', 'Office & supplies', 'Car wash & cleaning', 'Other'];
+const EXP_CATS = ['Gas', 'Car maintenance & repairs', 'Hardware', 'Tires', 'Insurance', 'Licences & fees', 'Phone & internet', 'Office & supplies', 'Car wash & cleaning', 'Other'];
 const NEW_CAT = '__new';
 function expCats() { const mine = (data.business && data.business.expCats) || []; return [...EXP_CATS.filter(c => c !== 'Other'), ...mine.filter(c => !EXP_CATS.includes(c)), 'Other']; }
 let rcNewCat = false, rcMonth = null, rcForm = null, rcBusy = false, pendingDelRc = null, rcNote = { t: '', bad: false };
