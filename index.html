@@ -3853,6 +3853,13 @@ function yearCsv(y) {
 /* ---------- Receipts: photos of every page become one PDF in Google Drive, plus a line on the Expenses list ---------- */
 const EXP_CATS = ['Gas', 'Car maintenance & repairs', 'Hardware', 'Tires', 'Insurance', 'Licences & fees', 'Phone & internet', 'Office & supplies', 'Car wash & cleaning', 'Other'];
 const NEW_CAT = '__new';
+/* Same amount on the same day, or same store and amount within 3 days: probably the same receipt twice. */
+function rcDupes(x, list) {
+  const amt = cents(x.total); if (!(amt > 0) || !x.date) return [];
+  const day = d => Math.round(new Date(d + 'T12:00:00') / 864e5), v = String(x.vendor || '').trim().toLowerCase();
+  return (list || data.expenses || []).filter(y => !y.void && y.id !== x.id && cents(y.total) === amt && y.date &&
+    (y.date === x.date || (v && String(y.vendor || '').trim().toLowerCase() === v && Math.abs(day(y.date) - day(x.date)) <= 3)));
+}
 function expCats() { const mine = (data.business && data.business.expCats) || []; return [...EXP_CATS.filter(c => c !== 'Other'), ...mine.filter(c => !EXP_CATS.includes(c)), 'Other']; }
 let rcNewCat = false, rcMonth = null, rcForm = null, rcBusy = false, pendingDelRc = null, rcNote = { t: '', bad: false };
 const monthName = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }); };
@@ -3902,7 +3909,7 @@ function receiptsHtml() {
     ${list.length ? `<p class="rc-bycat">${Object.entries(list.reduce((a, x) => { a[x.cat || 'Other'] = (a[x.cat || 'Other'] || 0) + cents(x.total); return a; }, {})).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span><b>${esc(c)}</b> ${money(v)}</span>`).join('')}</p>
       <div class="trip-rows">${list.map(x => `<div class="trip-row rc-row">
         <div class="tr-time">${esc(niceDate(x.date))}</div>
-        <div class="tr-what"><b>${esc(x.vendor)}</b><small>${esc(x.cat)}${x.vehicle ? ' · ' + esc(x.vehicle) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small>
+        <div class="tr-what"><b>${esc(x.vendor)}</b>${rcDupes(x).length ? `<small class="late">⚠ Possible duplicate of ${rcDupes(x).map(y => `${esc(y.vendor)} ${esc(niceDate(y.date))}`).join(', ')}</small>` : ''}<small>${esc(x.cat)}${x.vehicle ? ' · ' + esc(x.vehicle) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small>
           ${x.fileUrl ? `<a class="map-link" href="${esc(x.fileUrl)}" target="_blank" rel="noopener">See the receipt (${x.pages || 1} page${x.pages === 1 ? '' : 's'})</a>` : '<small>Paper receipt only</small>'}</div>
         <div class="tr-amt">${money(cents(x.total))}<small>HST ${money(cents(x.hst))}</small></div>
         <span class="fare-btns"><button type="button" class="small" data-rcedit="${esc(x.id)}">Change</button><button type="button" class="small" data-rcrm="${esc(x.id)}">${pendingDelRc === x.id ? 'Press again to remove' : 'Remove'}</button></span>
@@ -3955,6 +3962,11 @@ async function saveReceipt() {
   if (!f.date) return rcSay('Pick the date on the bill.', true);
   if (!(cents(f.total) > 0)) return rcSay('Type the total paid.', true);
   if (cents(f.hst) > cents(f.total)) return rcSay('The HST is bigger than the total. Check the numbers.', true);
+  const dup = rcDupes(f);
+  if (dup.length && !f.dupOk) {
+    f.dupOk = true; renderHome();
+    return rcSay(`This looks like a receipt already saved: ${dup.map(y => `${y.vendor}, ${niceDate(y.date)}, ${money(cents(y.total))}`).join('; ')}. If it's really a different one, press Save receipt again.`, true);
+  }
   if (f.id) {
     const x = data.expenses.find(e => e.id === f.id);
     Object.assign(x, { vendor: f.vendor.trim(), date: f.date, cat: f.cat, vehicle: f.vehicle, total: (cents(f.total) / 100).toFixed(2), hst: (cents(f.hst) / 100).toFixed(2), note: f.note.trim() });
@@ -4019,7 +4031,7 @@ $('homePanel').addEventListener('click', e => {
     save(); syncNow(); renderHome(); rcSay('Receipt removed from the list. The copy stays in Google Drive.'); return;
   }
 });
-$('homePanel').addEventListener('input', e => { const k = e.target.dataset.rc; if (k && rcForm) rcForm[k] = e.target.value; });
+$('homePanel').addEventListener('input', e => { const k = e.target.dataset.rc; if (k && rcForm) { rcForm[k] = e.target.value; if (k === 'total' || k === 'date' || k === 'vendor') rcForm.dupOk = false; } });
 $('homePanel').addEventListener('change', e => {
   if (e.target.id === 'rcCat' && e.target.value === NEW_CAT) { rcNewCat = true; renderHome(); const n = $('rcCatName'); if (n) n.focus(); return; }
   const k = e.target.dataset.rc; if (k && rcForm) rcForm[k] = e.target.value;
