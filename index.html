@@ -1741,10 +1741,15 @@ function keepInvoice() {
     const n = (t.client || '').trim();
     if (n && usesClients(c)) {
       const latest = { member: (t.member || '').trim(), pickup: (t.pickup || '').trim(), dropoff: (t.dropoff || '').trim(), amount: t.amount ? (cents(t.amount) / 100).toFixed(2) : '' };
-      const k = c.clients.find(x => x.name === n);
+      let k = c.clients.find(x => x.name === n) || c.clients.find(x => normName(x.name) === normName(n));
+      if (!k) {   // a half-typed or re-typed name ("shane B" while typing "Shane Bolander") is the same rider, not a new one
+        const nn = normName(n);
+        const part = c.clients.find(x => { const xn = normName(x.name); return xn && (xn.startsWith(nn) || nn.startsWith(xn) || xn.split(' ').some(w => w.length > 2 && nn.split(' ').includes(w))); });
+        if (part) { if (normName(n).length > normName(part.name).length) part.name = n; k = part; }
+      }
       const elsewhere = !k && data.customers.some(o => o.id !== c.id && (o.clients || []).some(x => normName(x.name).split(' ').some(w => w.length > 2 && normName(n).split(' ').includes(w))));
       if (!k && !elsewhere) c.clients.push({ name: n, ...latest });   // don't copy another customer's rider onto this card
-      else for (const f in latest) if (latest[f]) k[f] = latest[f];
+      else if (k) for (const f in latest) if (latest[f]) k[f] = latest[f];
       t.isNew = false;
     }
   }
