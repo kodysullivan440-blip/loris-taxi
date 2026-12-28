@@ -2583,6 +2583,9 @@ function errText(e) {
   if (m === 'wrong_passcode') return 'the passcode is wrong';
   if (m === 'signed_out') return 'you need to sign in again';
   if (!navigator.onLine) return 'no internet right now';
+  if (e && e.name === 'AbortError') return "Google took too long to answer";
+  if (e && e.name === 'SyntaxError') return "Google sent back a page instead of an answer (it may need Lori to sign in or give permission again)";
+  if (m && m !== 'failed' && !/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Google said: " + m.slice(0, 160);
   return "couldn't reach the shared file";
 }
 /* One-time tidy-up: ODSP Stratford had three customers (the main one, a "fax" copy and a Kelly Coleman copy).
