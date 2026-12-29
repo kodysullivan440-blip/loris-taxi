@@ -1592,8 +1592,6 @@ $('trips').addEventListener('change', e => {
   const box = e.target.closest('[data-ret]'); if (!box) return;
   const i = +box.dataset.ret, t = cur.trips[i]; if (!t) return;
   t.ret = box.checked;
-  const c = cents(t.amount);
-  if (c) { t.amount = ((t.ret ? c * 2 : Math.round(c / 2)) / 100).toFixed(2); const a = $('t' + i + 'amount'); if (a) a.value = t.amount; }
   renderPaper(); renderTotalsUi(); if (typeof saveDraft === 'function') saveDraft();
 });
 $('trips').addEventListener('focusin', e => {
@@ -1649,7 +1647,7 @@ function renderTrips() {
         <label for="t${i}date">${colset(c.cols).noPlaces ? 'Date' : 'Date of the ride'}<input id="t${i}date" type="date" data-f="date" required value="${esc(t.date)}"></label>
         ${colset(c.cols).pre.map(k => fieldHtml(k, i, t)).join('')}
         ${colset(c.cols).noPlaces ? '' : placeField(i, t, 'pickup', 'Picked up at', c) + placeField(i, t, 'dropoff', 'Dropped off at', c)
-          + `<label class="ret-box wide"><input type="checkbox" data-ret="${i}"${t.ret ? ' checked' : ''}> Return trip <span>(there and back: adds "(return)" and doubles the price)</span></label>`}
+          + `<label class="ret-box wide"><input type="checkbox" data-ret="${i}"${t.ret ? ' checked' : ''}> Return trip <span>(adds "(return)" after the drop-off; the price stays as typed)</span></label>`}
         ${colset(c.cols).post.map(k => fieldHtml(k, i, t)).join('')}
         <label for="t${i}amount" class="money">Amount<input id="t${i}amount" type="text" inputmode="decimal" data-f="amount" value="${esc(t.amount)}" placeholder="0.00"></label>
       </div>
