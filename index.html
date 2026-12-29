@@ -1504,6 +1504,16 @@ $('who').addEventListener('click', whoClick);
 $('whoExtra').addEventListener('click', whoClick);
 
 /* ---------- Step 2 ---------- */
+/* Suggestions for any trip box: what this customer has saved, plus anything typed in another row of this
+   invoice, plus anything used at least twice on their past invoices. So a value that keeps coming up becomes an option. */
+function suggestFor(f, skipRow) {
+  const c = cust(), seen = new Map(), add = (v, n) => { v = String(v || '').trim(); if (!v || v === '__new') return; const k = v.toLowerCase(); const o = seen.get(k) || { v, n: 0 }; o.n += n; seen.set(k, o); };
+  if (f === 'pickup' || f === 'dropoff') (c.places || []).forEach(v => add(v, 2));
+  if (f === 'client') (c.clients || []).forEach(x => add(x.name, 2));
+  cur.trips.forEach((t, j) => { if (j !== skipRow) add(t[f], 2); });
+  data.history.filter(h => h.customerId === c.id).forEach(h => (h.trips || []).forEach(t => add(t[f], 1)));
+  return [...seen.values()].filter(o => o.n >= 2).map(o => o.v);
+}
 function fieldHtml(k, i, t) {
   const c = cust(), cs = colset(c.cols);
   if (k === 'client' && (c.clients || []).length) {
@@ -1515,18 +1525,18 @@ function fieldHtml(k, i, t) {
         ${c.clients.map(x => `<option value="${esc(x.name)}"${x.name === t.client && !t.isNew ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}
         <option value="__new"${showNew ? ' selected' : ''}>Someone new (type their name)</option>
       </select></label>`
-      + (showNew ? `<label for="t${i}clientnew" class="wide">New name<input id="t${i}clientnew" data-f="client" value="${esc(t.client)}" placeholder="Type their name" autocomplete="off"></label>` : '');
+      + (showNew ? `<label for="t${i}clientnew" class="wide">New name<input id="t${i}clientnew" list="dl_client_${i}" data-f="client" value="${esc(t.client)}" placeholder="Type their name" autocomplete="off"><datalist id="dl_client_${i}"></datalist></label>` : '');
   }
-  if (k === 'client') return `<label for="t${i}client">${colLabel(cs, 'client')}<input id="t${i}client" data-f="client" value="${esc(t.client || '')}" autocomplete="off"></label>`;
-  const list = '';
+  if (k === 'client') return `<label for="t${i}client">${colLabel(cs, 'client')}<input id="t${i}client" list="dl_client_${i}" data-f="client" value="${esc(t.client || '')}" autocomplete="off"><datalist id="dl_client_${i}"></datalist></label>`;
+  const list = ` list="dl_${k}_${i}"`;
   const ph = k === 'time' ? ' placeholder="e.g. 4.20"' : k === 'ride' ? ' placeholder="e.g. Delivery"' : k === 'item' ? ' placeholder="e.g. Wheelchair"' : '';
   if (k === 'item') return `<label for="t${i}item" class="wide">What was sold<input id="t${i}item" data-f="item" value="${esc(t.item || '')}"${ph} autocomplete="off"></label>`;
-  return `<label for="t${i}${k}">${colLabel(cs, k)}<input id="t${i}${k}"${list} data-f="${k}" value="${esc(t[k] || '')}"${ph} autocomplete="off"></label>`;
+  return `<label for="t${i}${k}">${colLabel(cs, k)}<input id="t${i}${k}"${list} data-f="${k}" value="${esc(t[k] || '')}"${ph} autocomplete="off"><datalist id="dl_${k}_${i}"></datalist></label>`;
 }
 /* Pick-up / drop-off: a text box plus a ▾ button that lists this customer's saved places
    (iPhones don't show the browser's own suggestion list as a dropdown). */
 function placeField(i, t, f, label, c) {
-  const has = (c.places || []).length > 0;
+  const has = (c.places || []).length > 0 || cur.trips.some((x, j) => j !== i && (x[f] || '').trim());
   return `<label for="t${i}${f}" class="wide">${label}<span class="combo">
     <input id="t${i}${f}" data-f="${f}" value="${esc(t[f])}" autocomplete="off">
     ${has ? `<button type="button" class="combo-btn" data-pickplace="${f}" data-i="${i}" aria-label="Choose a saved place">▾</button>` : ''}</span></label>`;
@@ -1567,7 +1577,7 @@ $('trips').addEventListener('input', e => {
   const inp = e.target; if (inp.dataset.f !== 'pickup' && inp.dataset.f !== 'dropoff') return;
   const q = inp.value.trim(), ql = q.toLowerCase(); clearTimeout(AC.timer);
   if (q.length < 3) { acClose(); return; }
-  const saved = (cust().places || []).filter(p => p.toLowerCase().includes(ql) && p.toLowerCase() !== ql).slice(0, 4);
+  const saved = suggestFor(inp.dataset.f, +inp.closest('.trip').dataset.i).filter(p => p.toLowerCase().includes(ql) && p.toLowerCase() !== ql).slice(0, 4);
   acShow(inp, saved, [], true);
   const my = ++AC.seq;
   AC.timer = setTimeout(async () => {
@@ -1575,6 +1585,11 @@ $('trips').addEventListener('input', e => {
     if (my !== AC.seq || document.activeElement !== inp) return;
     acShow(inp, saved, (found || []).filter(r => !saved.some(s => s.toLowerCase() === r.value.toLowerCase())), false);
   }, 450);
+});
+$('trips').addEventListener('focusin', e => {
+  const inp = e.target, f = inp.dataset && inp.dataset.f; if (!f || !inp.list) return;
+  const i = +inp.closest('.trip').dataset.i;
+  inp.list.innerHTML = suggestFor(f, i).map(v => `<option value="${esc(v)}"></option>`).join('');
 });
 $('trips').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-ac]'); if (!b || !AC.input) return;
@@ -1666,7 +1681,7 @@ $('trips').addEventListener('click', e => {
   if (pp) {
     e.preventDefault();
     const f = pp.dataset.pickplace, i = +pp.dataset.i;
-    openPlaces(cust().places || [], f === 'pickup' ? 'Picked up at' : 'Dropped off at', v => {
+    openPlaces(suggestFor(f, i), f === 'pickup' ? 'Picked up at' : 'Dropped off at', v => {
       cur.trips[i][f] = v; const inp = $('t' + i + f); if (inp) inp.value = v; renderPaper();
     });
     return;
